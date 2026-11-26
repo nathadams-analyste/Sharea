@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AES_GCM_IV_LENGTH,
+  CLOUD_CRYPTO_CHUNK_SIZE,
   attachKeyToFragment,
   decryptChunk,
+  decryptCloudBuffer,
   decryptText,
+  encryptBlobForCloud,
   encryptChunk,
   encryptText,
   extractKeyFromHash,
   generateEncryptionKey,
   importEncryptionKey,
+  isEncryptedCloudContainer,
 } from './crypto';
 
 test('AES-GCM 256-bit encryptChunk and decryptChunk restore binary data bit-for-bit', async () => {
@@ -75,3 +79,29 @@ test('attachKeyToFragment and extractKeyFromHash handle #key= URL fragments clea
   assert.equal(extractKeyFromHash(`#key=${keyBase64Url}`), keyBase64Url);
   assert.equal(extractKeyFromHash('https://rawdrop.app/?id=A7K9P2'), null);
 });
+
+test('encryptBlobForCloud and decryptCloudBuffer restore multi-chunk blobs bit-for-bit', async () => {
+  const { key, keyBase64Url } = await generateEncryptionKey();
+  const reimported = await importEncryptionKey(keyBase64Url);
+
+  // Exceed 1 MiB to exercise multiple RD256 frames
+  const totalBytes = CLOUD_CRYPTO_CHUNK_SIZE + 4096;
+  const original = new Uint8Array(totalBytes);
+  for (let i = 0; i < totalBytes; i++) {
+    original[i] = (i * 13 + 3) % 256;
+  }
+
+  const rawBlob = new Blob([original], { type: 'image/heic' });
+  const encryptedBlob = await encryptBlobForCloud(rawBlob, key);
+  const encryptedBuffer = await encryptedBlob.arrayBuffer();
+
+  assert.equal(isEncryptedCloudContainer(encryptedBuffer), true);
+
+  const decryptedBlob = await decryptCloudBuffer(encryptedBuffer, reimported, 'image/heic');
+  assert.equal(decryptedBlob.type, 'image/heic');
+  assert.equal(decryptedBlob.size, totalBytes);
+
+  const restored = new Uint8Array(await decryptedBlob.arrayBuffer());
+  assert.deepEqual(restored, original);
+});
+

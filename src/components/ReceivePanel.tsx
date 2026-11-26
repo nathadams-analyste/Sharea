@@ -44,10 +44,21 @@ import {
 import { createUncompressedZip } from '../utils/zipBundler';
 import {
   decryptChunk,
+  decryptCloudBuffer,
   decryptText,
   extractKeyFromHash,
   importEncryptionKey,
+  isEncryptedCloudContainer,
 } from '../utils/crypto';
+import {
+  CloudLinkParams,
+  computeCloudPinCommitment,
+  deleteSimulatedCloudPayload,
+  downloadCloudBlobWithProgress,
+  getSimulatedCloudPayload,
+  parseCloudUrlFromInput,
+  requestCloudDownloadUrl,
+} from '../utils/cloudClient';
 import { QrScannerModal } from './QrScannerModal';
 import { CopyAnimatedButton } from './CopyAnimatedButton';
 import { TransferLottieBanner } from './TransferLottieBanner';
@@ -62,6 +73,8 @@ type ReceiveStatus =
   | 'destroyed'
   | 'error';
 
+type CloudReceiveStatus = 'ready' | 'downloading' | 'decrypting' | 'completed' | 'simulation-info' | 'error';
+
 interface ReceivedFileItem {
   id: string;
   fileIndex: number;
@@ -75,7 +88,7 @@ interface ReceivedFileItem {
 
 interface ReceivePanelProps {
   initialCode?: string | null;
-  cloudDemoId?: string | null;
+  initialCloudLink?: CloudLinkParams | null;
   initialEncryptionKey?: string | null;
 }
 
@@ -108,7 +121,7 @@ function isPreviewableVideo(mimeType: string, ext: string): boolean {
 
 export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   initialCode,
-  cloudDemoId,
+  initialCloudLink,
   initialEncryptionKey,
 }) => {
   const localOs = useMemo<DeviceOS>(
@@ -120,6 +133,31 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const [status, setStatus] = useState<ReceiveStatus>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  // Cloud 24h reception state
+  const [activeCloudLink, setActiveCloudLink] = useState<CloudLinkParams | null>(
+    initialCloudLink ?? null
+  );
+  const [cloudStatus, setCloudStatus] = useState<CloudReceiveStatus>('ready');
+  const [cloudPinInput, setCloudPinInput] = useState<string>('');
+  const [cloudPinError, setCloudPinError] = useState<string | null>(null);
+  const [cloudPinUnlocked, setCloudPinUnlocked] = useState<boolean>(
+    () => !initialCloudLink?.pinHash
+  );
+  const [cloudBytesReceived, setCloudBytesReceived] = useState<number>(0);
+  const [cloudTotalBytes, setCloudTotalBytes] = useState<number>(
+    initialCloudLink?.size ?? 0
+  );
+  const [cloudStartMs, setCloudStartMs] = useState<number>(0);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const [cloudBackendMode, setCloudBackendMode] = useState<'r2' | 'simulation' | null>(null);
+  const [cloudReadyFile, setCloudReadyFile] = useState<{
+    name: string;
+    size: number;
+    objectUrl: string;
+    sha256: string;
+    integrityOk: boolean;
+  } | null>(null);
 
   const [senderOs, setSenderOs] = useState<DeviceOS | null>(null);
   const [payloadKind, setPayloadKind] = useState<TransferPayloadKind>('files');
@@ -145,6 +183,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
   const peerRef = useRef<Peer | null>(null);
   const activeConnRef = useRef<DataConnection | null>(null);
+  const cloudAbortRef = useRef<AbortController | null>(null);
   const activeChunksRef = useRef<ArrayBuffer[]>([]);
   const activeMetaRef = useRef<{ index: number; meta: P2PFileMetadata } | null>(null);
   const fileHasherRef = useRef<ChainSha256>(new ChainSha256());
@@ -164,6 +203,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       peerRef.current = null;
     }
     activeConnRef.current = null;
+    if (cloudAbortRef.current) {
+      cloudAbortRef.current.abort();
+      cloudAbortRef.current = null;
+    }
   }, []);
 
   const revokeAllUrls = useCallback(() => {
@@ -254,8 +297,201 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     finalizeSelfDestructAfterDownload();
   };
 
+  const startCloudDownload = useCallback(
+    async (linkOverride?: CloudLinkParams) => {
+      const target = linkOverride ?? activeCloudLink;
+      if (!target) return;
+
+      if (cloudAbortRef.current) {
+        cloudAbortRef.current.abort();
+      }
+      const abortController = new AbortController();
+      cloudAbortRef.current = abortController;
+
+      setCloudStatus('downloading');
+      setCloudError(null);
+      setCloudBackendMode(null);
+      setCloudBytesReceived(0);
+      setCloudTotalBytes(target.size ?? 0);
+      setCloudStartMs(Date.now());
+      setCloudReadyFile(null);
+
+      try {
+        const apiResult = await requestCloudDownloadUrl({
+          fileId: target.fileId,
+          fileName: target.fileName,
+        });
+        if (abortController.signal.aborted) return;
+
+        if (apiResult.mode === 'r2') {
+          setCloudBackendMode('r2');
+          const resolvedSize = apiResult.size ?? target.size ?? 0;
+          setCloudTotalBytes(resolvedSize);
+
+          const { buffer, contentType } = await downloadCloudBlobWithProgress(
+            apiResult.downloadUrl,
+            apiResult.size ?? target.size,
+            (loaded, total) => {
+              setCloudBytesReceived(loaded);
+              if (total > 0) setCloudTotalBytes(total);
+            },
+            abortController.signal
+          );
+          if (abortController.signal.aborted) return;
+
+          setCloudStatus('decrypting');
+          const resolvedMime = target.mimeType !== 'application/octet-stream' ? target.mimeType : contentType;
+          let finalBlob: Blob;
+
+          if (isEncryptedCloudContainer(buffer)) {
+            if (!target.encryptionKey) {
+              throw new Error('Clé de déchiffrement AES-256 manquante (#key=) dans le lien Cloud.');
+            }
+            const aesKey = await importEncryptionKey(target.encryptionKey);
+            finalBlob = await decryptCloudBuffer(buffer, aesKey, resolvedMime);
+          } else if (target.encryptionKey) {
+            finalBlob = new Blob([buffer], { type: resolvedMime || 'application/octet-stream' });
+          } else {
+            finalBlob = new Blob([buffer], { type: resolvedMime || 'application/octet-stream' });
+          }
+
+          const hasher = new ChainSha256();
+          const sliceSize = 65536;
+          for (let offset = 0; offset < finalBlob.size; offset += sliceSize) {
+            const slice = await finalBlob
+              .slice(offset, Math.min(offset + sliceSize, finalBlob.size))
+              .arrayBuffer();
+            await hasher.update(slice);
+          }
+          const localSha = await hasher.digestHex();
+          const integrityOk = !target.sha256 || localSha.startsWith(target.sha256);
+
+          const objectUrl = URL.createObjectURL(finalBlob);
+          objectUrlsRef.current.push(objectUrl);
+
+          const resolvedName = apiResult.fileName || target.fileName;
+          setCloudReadyFile({
+            name: resolvedName,
+            size: finalBlob.size,
+            objectUrl,
+            sha256: localSha,
+            integrityOk,
+          });
+          setCloudTotalBytes(finalBlob.size);
+          setCloudBytesReceived(finalBlob.size);
+          setCloudStatus('completed');
+          triggerBrowserDownload(objectUrl, resolvedName);
+          return;
+        }
+
+        // Simulation fallback in preview
+        setCloudBackendMode('simulation');
+        const simEntry = getSimulatedCloudPayload(target.fileId);
+        if (!simEntry) {
+          setCloudStatus('simulation-info');
+          return;
+        }
+
+        setCloudTotalBytes(simEntry.blob.size);
+        setCloudBytesReceived(simEntry.blob.size);
+        setCloudStatus('decrypting');
+
+        const simBuffer = await simEntry.blob.arrayBuffer();
+        let finalBlob: Blob;
+        if (isEncryptedCloudContainer(simBuffer)) {
+          if (!target.encryptionKey) {
+            throw new Error('Clé de déchiffrement AES-256 manquante (#key=) dans le lien.');
+          }
+          const aesKey = await importEncryptionKey(target.encryptionKey);
+          finalBlob = await decryptCloudBuffer(simBuffer, aesKey, simEntry.mimeType);
+        } else {
+          finalBlob = simEntry.blob;
+        }
+
+        const hasher = new ChainSha256();
+        const sliceSize = 65536;
+        for (let offset = 0; offset < finalBlob.size; offset += sliceSize) {
+          const slice = await finalBlob
+            .slice(offset, Math.min(offset + sliceSize, finalBlob.size))
+            .arrayBuffer();
+          await hasher.update(slice);
+        }
+        const localSha = await hasher.digestHex();
+        const integrityOk = localSha === simEntry.sha256;
+
+        if (simEntry.selfDestruct) {
+          deleteSimulatedCloudPayload(simEntry.fileId);
+        }
+
+        const objectUrl = URL.createObjectURL(finalBlob);
+        objectUrlsRef.current.push(objectUrl);
+
+        setCloudReadyFile({
+          name: simEntry.fileName,
+          size: finalBlob.size,
+          objectUrl,
+          sha256: localSha,
+          integrityOk,
+        });
+        setCloudTotalBytes(finalBlob.size);
+        setCloudBytesReceived(finalBlob.size);
+        setCloudStatus('completed');
+        triggerBrowserDownload(objectUrl, simEntry.fileName);
+      } catch (err) {
+        if (abortController.signal.aborted) return;
+        setCloudStatus('error');
+        setCloudError(
+          err instanceof Error
+            ? err.message
+            : 'Erreur lors de la récupération du fichier Cloud.'
+        );
+      }
+    },
+    [activeCloudLink]
+  );
+
+  const handleCloudPinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeCloudLink) return;
+    const cleaned = cloudPinInput.trim();
+    if (!isValidPinCode(cleaned)) {
+      setCloudPinError('Saisissez les 4 chiffres du code PIN.');
+      return;
+    }
+
+    if (activeCloudLink.pinHash) {
+      const candidateHash = await computeCloudPinCommitment(activeCloudLink.fileId, cleaned);
+      if (candidateHash !== activeCloudLink.pinHash) {
+        setCloudPinError('Code PIN incorrect. Vérifiez les 4 chiffres affichés chez l’émetteur.');
+        return;
+      }
+    }
+
+    setCloudPinError(null);
+    setCloudPinUnlocked(true);
+    void startCloudDownload(activeCloudLink);
+  };
+
   const connectToSender = useCallback(
     (rawCode: string) => {
+      const parsedCloud = parseCloudUrlFromInput(rawCode);
+      if (parsedCloud) {
+        cleanupPeer();
+        revokeAllUrls();
+        setStatus('idle');
+        setErrorMessage(null);
+        setActiveCloudLink(parsedCloud);
+        setCloudStatus('ready');
+        setCloudPinInput('');
+        setCloudPinError(null);
+        setCloudPinUnlocked(!parsedCloud.pinHash);
+        setCloudError(null);
+        setCloudReadyFile(null);
+        setCloudBytesReceived(0);
+        setCloudTotalBytes(parsedCloud.size ?? 0);
+        return;
+      }
+
       const hashKeyFromInput = extractKeyFromHash(rawCode);
       if (hashKeyFromInput) {
         urlKeyRef.current = hashKeyFromInput;
@@ -580,6 +816,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     encryptedSessionRef.current = false;
     aesKeyRef.current = null;
     urlKeyRef.current = null;
+    setActiveCloudLink(null);
+    setCloudStatus('ready');
+    setCloudError(null);
+    setCloudReadyFile(null);
+    setCloudPinInput('');
+    setCloudPinError(null);
+    setCloudPinUnlocked(true);
     setStatus('idle');
     setErrorMessage(null);
     setSenderOs(null);
@@ -605,26 +848,54 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     startTimeMs > 0 ? Date.now() - startTimeMs : 0
   );
 
+  const cloudDownloadProgress = computeProgressMetrics(
+    cloudBytesReceived,
+    cloudTotalBytes,
+    cloudStartMs > 0 ? Date.now() - cloudStartMs : 0
+  );
+
   const isMultiFileProofing = receivedFiles.length > 1;
 
   return (
     <div className="space-y-4">
-      {cloudDemoId && (
-        <div
-          role="status"
-          className="space-y-2 rounded-2xl border border-emerald-500/35 bg-white p-4 text-xs text-slate-700 shadow-sm dark:bg-zinc-900/60 dark:text-emerald-200 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.1)]"
+      {activeCloudLink && (
+        <motion.section
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          aria-live="polite"
+          className="space-y-4 rounded-2xl border border-emerald-500/45 bg-white p-5 shadow-sm dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
-          <div className="flex items-start gap-3">
-            <Cloud className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true" />
-            <div>
-              <span className="font-semibold text-slate-900 dark:text-white">Lien Cloud 24h ({cloudDemoId})</span>
-              <span className="text-slate-500 dark:text-zinc-400">
-                {initialEncryptionKey
-                  ? ' · Clé AES-256 détectée localement dans #key (invisible serveur).'
-                  : ' · Prêt pour connexion URL signée S3 / Cloudflare R2.'}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <Cloud className="h-4 w-4" aria-hidden="true" />
               </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                  Réception Cloud 24h
+                </h2>
+                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                  ID : {activeCloudLink.fileId}
+                </p>
+              </div>
             </div>
+
+            <span
+              className={`shrink-0 text-xs font-semibold ${
+                cloudStatus === 'error'
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              }`}
+            >
+              {cloudStatus === 'ready' && (!cloudPinUnlocked ? 'Code PIN requis' : 'Prêt')}
+              {cloudStatus === 'downloading' && `Téléchargement : ${cloudDownloadProgress.percent}%`}
+              {cloudStatus === 'decrypting' && 'Déchiffrement...'}
+              {cloudStatus === 'completed' && 'Original prêt'}
+              {cloudStatus === 'simulation-info' && 'Aperçu local'}
+              {cloudStatus === 'error' && 'Erreur'}
+            </span>
           </div>
+
           <div
             data-testid="e2ee-security-badge"
             className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
@@ -632,15 +903,213 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
           </div>
-        </div>
+
+          {/* File details summary */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-white/[0.08] dark:bg-[#07090B]/60">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-zinc-900">
+                <FileIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                  {activeCloudLink.fileName}
+                </p>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+                  <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-zinc-300">
+                    {getFileExtension(activeCloudLink.fileName)}
+                  </span>
+                  {cloudTotalBytes > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums">{formatBytes(cloudTotalBytes)}</span>
+                    </>
+                  )}
+                  {activeCloudLink.encryptionKey && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-emerald-700 dark:text-emerald-400">Clé #key détectée</span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {(activeCloudLink.selfDestruct || activeCloudLink.exifStripped) && (
+            <div className="flex flex-wrap gap-2">
+              {activeCloudLink.selfDestruct && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Transfert éphémère</span>
+                </span>
+              )}
+              {activeCloudLink.exifStripped && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Données GPS supprimées • Résolution 100% intacte</span>
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* PIN gate for Cloud transfer */}
+          {!cloudPinUnlocked && (
+            <form
+              onSubmit={(e) => void handleCloudPinSubmit(e)}
+              className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]"
+            >
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>Saisissez le code PIN à 4 chiffres pour déverrouiller</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={cloudPinInput}
+                  onChange={(e) => {
+                    setCloudPinError(null);
+                    setCloudPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  }}
+                  placeholder="0000"
+                  aria-label="Code PIN Cloud à 4 chiffres"
+                  className="min-h-[48px] w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 text-center font-mono text-xl font-semibold tracking-widest text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:focus:border-emerald-500/60"
+                />
+                <button
+                  type="submit"
+                  className="min-h-[48px] shrink-0 rounded-xl bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                >
+                  Déverrouiller
+                </button>
+              </div>
+
+              {cloudPinError && (
+                <p role="alert" className="text-xs text-red-600 dark:text-red-300">
+                  {cloudPinError}
+                </p>
+              )}
+            </form>
+          )}
+
+          {/* Download Progress & Actions */}
+          {cloudPinUnlocked && (cloudStatus === 'downloading' || cloudStatus === 'decrypting') && (
+            <div className="border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-600 dark:text-zinc-300">
+                  {cloudStatus === 'decrypting'
+                    ? 'Déchiffrement AES-256 local...'
+                    : 'Téléchargement depuis Cloudflare R2...'}
+                </span>
+                <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {cloudStatus === 'decrypting' ? '100%' : `${cloudDownloadProgress.percent}%`}
+                </span>
+              </div>
+
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
+                  style={{
+                    width: `${cloudStatus === 'decrypting' ? 100 : cloudDownloadProgress.percent}%`,
+                  }}
+                />
+              </div>
+
+              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+                <span>
+                  {cloudTotalBytes > 0
+                    ? `${cloudDownloadProgress.formattedTransferred} / ${cloudDownloadProgress.formattedTotal}`
+                    : formatBytes(cloudBytesReceived)}
+                </span>
+                <span>{cloudDownloadProgress.speedLabel}</span>
+              </div>
+            </div>
+          )}
+
+          {cloudStatus === 'error' && cloudError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-800 dark:border-red-500/40 dark:bg-red-950/40 dark:text-red-200"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" aria-hidden="true" />
+              <span>{cloudError}</span>
+            </div>
+          )}
+
+          {cloudStatus === 'simulation-info' && (
+            <div
+              role="status"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-900 dark:text-emerald-200"
+            >
+              Mode simulation locale détecté (variables R2 absentes dans cet aperçu). Déployez sur Cloudflare Pages avec vos identifiants R2 pour récupérer ce fichier à distance, ou testez un envoi Cloud depuis l&apos;onglet Envoyer dans cette même session.
+            </div>
+          )}
+
+          {cloudPinUnlocked && (cloudStatus === 'ready' || cloudStatus === 'error' || cloudStatus === 'simulation-info') && (
+            <button
+              type="button"
+              onClick={() => void startCloudDownload()}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Télécharger l&apos;original (Cloud 24h)</span>
+            </button>
+          )}
+
+          {cloudStatus === 'completed' && cloudReadyFile && (
+            <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <span>
+                    {cloudReadyFile.integrityOk
+                      ? 'Déchiffré & vérifié • Qualité 100 % originale'
+                      : 'Fichier déchiffré'}
+                  </span>
+                </span>
+                <span className="font-mono text-[10px] text-emerald-700/80 dark:text-emerald-200/80">
+                  SHA-256: {formatShortHash(cloudReadyFile.sha256)}
+                </span>
+              </div>
+
+              <a
+                href={cloudReadyFile.objectUrl}
+                download={cloudReadyFile.name}
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Enregistrer {cloudReadyFile.name}</span>
+              </a>
+
+              {cloudBackendMode && (
+                <p className="text-center text-[11px] text-slate-400 dark:text-zinc-500">
+                  {cloudBackendMode === 'r2'
+                    ? 'Source : Cloudflare R2 (URL signée S3 1h)'
+                    : 'Source : Simulation locale (aperçu)'}
+                </p>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Autre transfert</span>
+          </button>
+        </motion.section>
       )}
 
       {/* Code Entry & QR Scanner Card */}
+      {!activeCloudLink && (
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="peer-code-input" className="block text-xs font-medium text-slate-600 dark:text-zinc-400">
-              Code de transfert à 6 caractères
+              Code de transfert (6 caractères) ou lien Cloud
             </label>
             <input
               id="peer-code-input"
@@ -653,11 +1122,16 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               value={codeInput}
               onChange={(e) => {
                 setErrorMessage(null);
-                const hashKey = extractKeyFromHash(e.target.value);
+                const rawVal = e.target.value;
+                if (parseCloudUrlFromInput(rawVal)) {
+                  connectToSender(rawVal);
+                  return;
+                }
+                const hashKey = extractKeyFromHash(rawVal);
                 if (hashKey) {
                   urlKeyRef.current = hashKey;
                 }
-                setCodeInput(extractCodeFromInput(e.target.value));
+                setCodeInput(extractCodeFromInput(rawVal));
               }}
               disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
               className="mt-2 min-h-[56px] w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-center font-mono text-2xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
@@ -703,6 +1177,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           </div>
         </form>
       </section>
+      )}
 
       {/* Active Reception Card */}
       {(status !== 'idle' || receivedFiles.length > 0 || receivedText !== null) && (

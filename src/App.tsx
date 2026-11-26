@@ -10,6 +10,7 @@ import { RawDropLogo } from './components/Logo';
 import { OfflineBanner, PWAInstallControl } from './components/PWAInstallControl';
 import { useTheme } from './hooks/useTheme';
 import { extractKeyFromHash } from './utils/crypto';
+import { CloudLinkParams, parseCloudShareParams } from './utils/cloudClient';
 import { extractCodeFromInput } from './utils/transferRules';
 
 type AppTab = 'send' | 'receive';
@@ -17,38 +18,38 @@ type AppTab = 'send' | 'receive';
 interface InitialUrlParams {
   tab: AppTab;
   peerCode: string | null;
-  cloudDemoId: string | null;
+  cloudLink: CloudLinkParams | null;
   encryptionKey: string | null;
 }
 
 function parseInitialUrl(): InitialUrlParams {
   if (typeof window === 'undefined') {
-    return { tab: 'send', peerCode: null, cloudDemoId: null, encryptionKey: null };
+    return { tab: 'send', peerCode: null, cloudLink: null, encryptionKey: null };
   }
   const params = new URLSearchParams(window.location.search);
   const rawId = params.get('id');
-  const cloudId = params.get('cloud');
   const encryptionKey = extractKeyFromHash(window.location.hash);
 
   if (rawId && rawId.trim().length > 0) {
     return {
       tab: 'receive',
       peerCode: extractCodeFromInput(rawId),
-      cloudDemoId: null,
+      cloudLink: null,
       encryptionKey,
     };
   }
 
-  if (cloudId && cloudId.trim().length > 0) {
+  const cloudLink = parseCloudShareParams(window.location.search, window.location.hash);
+  if (cloudLink) {
     return {
       tab: 'receive',
       peerCode: null,
-      cloudDemoId: cloudId.trim(),
-      encryptionKey,
+      cloudLink,
+      encryptionKey: cloudLink.encryptionKey ?? encryptionKey,
     };
   }
 
-  return { tab: 'send', peerCode: null, cloudDemoId: null, encryptionKey };
+  return { tab: 'send', peerCode: null, cloudLink: null, encryptionKey };
 }
 
 export default function App() {
@@ -216,7 +217,7 @@ export default function App() {
             >
               <ReceivePanel
                 initialCode={initialUrl.peerCode}
-                cloudDemoId={initialUrl.cloudDemoId}
+                initialCloudLink={initialUrl.cloudLink}
                 initialEncryptionKey={initialUrl.encryptionKey}
               />
             </motion.div>

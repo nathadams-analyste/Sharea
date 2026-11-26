@@ -151,3 +151,95 @@ export function extractKeyFromHash(hashOrUrl: string): string | null {
   const match = hashPart.match(/(?:^|&)key=([A-Za-z0-9_-]{32,64})(?:&|$)/);
   return match && match[1] ? match[1] : null;
 }
+
+export const CLOUD_CRYPTO_CHUNK_SIZE = 1024 * 1024; // 1 MiB chunk framing for Cloud E2EE
+const CLOUD_MAGIC = new Uint8Array([0x52, 0x44, 0x32, 0x35, 0x36, 0x01]); // "RD256" + v1
+
+export function isEncryptedCloudContainer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < CLOUD_MAGIC.byteLength) return false;
+  const view = new Uint8Array(buffer, 0, CLOUD_MAGIC.byteLength);
+  for (let i = 0; i < CLOUD_MAGIC.byteLength; i++) {
+    if (view[i] !== CLOUD_MAGIC[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Encrypts a Blob into an RD256 framed AES-GCM-256 container in 1 MiB chunks.
+ * Preserves exact original binary data with zero compression or loss.
+ */
+export async function encryptBlobForCloud(
+  blob: Blob,
+  key: CryptoKey,
+  onProgress?: (bytesProcessed: number, totalBytes: number) => void
+): Promise<Blob> {
+  const parts: BlobPart[] = [new Uint8Array(CLOUD_MAGIC)];
+  const totalBytes = blob.size;
+
+  if (totalBytes === 0) {
+    const emptyBuf = new ArrayBuffer(0);
+    const framed = new Uint8Array(await encryptChunk(emptyBuf, key));
+    const lenBuf = new ArrayBuffer(4);
+    new DataView(lenBuf).setUint32(0, framed.byteLength, false);
+    parts.push(new Uint8Array(lenBuf), framed);
+    onProgress?.(0, 0);
+    return new Blob(parts, { type: 'application/octet-stream' });
+  }
+
+  let offset = 0;
+  while (offset < totalBytes) {
+    const end = Math.min(offset + CLOUD_CRYPTO_CHUNK_SIZE, totalBytes);
+    const plainChunk = await blob.slice(offset, end).arrayBuffer();
+    const framed = new Uint8Array(await encryptChunk(plainChunk, key));
+
+    const lenBuf = new ArrayBuffer(4);
+    new DataView(lenBuf).setUint32(0, framed.byteLength, false);
+    parts.push(new Uint8Array(lenBuf), framed);
+
+    offset = end;
+    onProgress?.(offset, totalBytes);
+  }
+
+  return new Blob(parts, { type: 'application/octet-stream' });
+}
+
+/**
+ * Decrypts an RD256 framed AES-GCM-256 container back into the exact original Blob.
+ */
+export async function decryptCloudBuffer(
+  encryptedBuffer: ArrayBuffer,
+  key: CryptoKey,
+  mimeType = 'application/octet-stream'
+): Promise<Blob> {
+  if (!isEncryptedCloudContainer(encryptedBuffer)) {
+    throw new Error('Format de conteneur chiffré RD256 non reconnu.');
+  }
+
+  const totalLen = encryptedBuffer.byteLength;
+  const view = new DataView(encryptedBuffer);
+  const bytes = new Uint8Array(encryptedBuffer);
+  const plainParts: ArrayBuffer[] = [];
+
+  let cursor = CLOUD_MAGIC.byteLength;
+  while (cursor < totalLen) {
+    if (cursor + 4 > totalLen) {
+      throw new Error('Flux chiffré Cloud tronqué (en-tête de bloc invalide).');
+    }
+    const frameLength = view.getUint32(cursor, false);
+    cursor += 4;
+
+    if (frameLength <= AES_GCM_IV_LENGTH || cursor + frameLength > totalLen) {
+      throw new Error('Flux chiffré Cloud corrompu ou incomplet.');
+    }
+
+    const frameCopy = new Uint8Array(frameLength);
+    frameCopy.set(bytes.subarray(cursor, cursor + frameLength));
+    cursor += frameLength;
+
+    const plainChunk = await decryptChunk(frameCopy.buffer, key);
+    plainParts.push(plainChunk);
+  }
+
+  return new Blob(plainParts, { type: mimeType || 'application/octet-stream' });
+}
+
