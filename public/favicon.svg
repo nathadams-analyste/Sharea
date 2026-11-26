@@ -1,0 +1,21 @@
+<svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="prismGrad" x1="60" y1="20" x2="60" y2="105" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="50%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="60" y1="28" x2="60" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+  </defs>
+  <polygon points="60,20 100,43 100,87 60,105 20,87 20,43" stroke="url(#prismGrad)" stroke-width="3" stroke-linejoin="round" fill="rgba(16, 185, 129, 0.1)" />
+  <line x1="60" y1="20" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <line x1="100" y1="43" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <line x1="100" y1="87" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <line x1="20" y1="43" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <line x1="20" y1="87" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <line x1="60" y1="105" x2="60" y2="60" stroke="#10B981" stroke-width="1.5" stroke-opacity="0.4" />
+  <path d="M60,28 L78,48 L67,48 L67,78 L53,78 L53,48 L42,48 Z" fill="url(#arrowGrad)" />
+</svg>
