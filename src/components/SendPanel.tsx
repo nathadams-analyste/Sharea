@@ -64,6 +64,7 @@ import {
   saveSimulatedCloudPayload,
   uploadBlobWithProgress,
 } from '../utils/cloudClient';
+import { recordTransferHistory } from '../utils/transferHistory';
 import { CopyAnimatedButton } from './CopyAnimatedButton';
 import { TransferLottieBanner } from './TransferLottieBanner';
 
@@ -398,6 +399,12 @@ export const SendPanel: React.FC = () => {
         });
         setVerifiedSha256(sha256);
         setP2pStatus('completed');
+        recordTransferHistory({
+          direction: 'sent',
+          mode: 'p2p',
+          fileNames: ['Note_Sharea.txt'],
+          totalBytes: utf8Bytes.byteLength,
+        });
         return;
       }
 
@@ -465,6 +472,12 @@ export const SendPanel: React.FC = () => {
         setVerifiedSha256(batchSha256);
         setP2pStatus('completed');
         setActiveFileName('');
+        recordTransferHistory({
+          direction: 'sent',
+          mode: 'p2p',
+          fileNames: filesToSend.map((f) => f.name),
+          totalBytes: filesToSend.reduce((acc, f) => acc + f.size, 0),
+        });
       }
     },
     []
@@ -765,6 +778,13 @@ export const SendPanel: React.FC = () => {
           setCloudBytesSent(uploadSize);
           setCloudPhaseLabel('Stocké sur Cloudflare R2 (24h)');
           setCloudStatus('ready');
+          recordTransferHistory({
+            id: `cloud-sent-${apiResult.fileId}`,
+            direction: 'sent',
+            mode: 'cloud',
+            fileNames: payloadKind === 'text' ? [displayName] : preparedFiles.map((f) => f.name),
+            totalBytes: payloadBlob.size,
+          });
           return;
         }
 
@@ -836,6 +856,13 @@ export const SendPanel: React.FC = () => {
             setVerifiedSha256(digestHex);
             setCloudPhaseLabel('Prêt en simulation locale (aperçu)');
             setCloudStatus('ready');
+            recordTransferHistory({
+              id: `cloud-sent-${simFileId}`,
+              direction: 'sent',
+              mode: 'cloud',
+              fileNames: payloadKind === 'text' ? [displayName] : preparedFiles.map((f) => f.name),
+              totalBytes: payloadBlob.size,
+            });
           }
         }, 70);
       } catch (err) {

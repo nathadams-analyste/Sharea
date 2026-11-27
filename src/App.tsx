@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { HelpCircle, Moon, Sun } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Clock, Cloud, HelpCircle, Moon, Sun, Trash2, Wifi } from 'lucide-react';
 import { SendPanel } from './components/SendPanel';
 import { ReceivePanel } from './components/ReceivePanel';
 import { TransferLottieBanner } from './components/TransferLottieBanner';
@@ -11,7 +11,16 @@ import { OfflineBanner, PWAInstallControl } from './components/PWAInstallControl
 import { useTheme } from './hooks/useTheme';
 import { extractKeyFromHash } from './utils/crypto';
 import { CloudLinkParams, parseCloudShareParams } from './utils/cloudClient';
-import { extractCodeFromInput } from './utils/transferRules';
+import {
+  TRANSFER_HISTORY_EVENT,
+  TRANSFER_HISTORY_STORAGE_KEY,
+  TransferHistoryEntry,
+  clearTransferHistory,
+  formatHistoryFileSummary,
+  formatTransferHistoryDate,
+  readTransferHistory,
+} from './utils/transferHistory';
+import { extractCodeFromInput, formatBytes } from './utils/transferRules';
 
 type AppTab = 'send' | 'receive';
 
@@ -57,6 +66,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(initialUrl.tab);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [transferHistory, setTransferHistory] = useState<TransferHistoryEntry[]>(() =>
+    readTransferHistory()
+  );
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -64,8 +76,22 @@ export default function App() {
       const parsed = parseInitialUrl();
       setActiveTab(parsed.tab);
     };
+    const syncHistory = () => {
+      setTransferHistory(readTransferHistory());
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === TRANSFER_HISTORY_STORAGE_KEY) {
+        syncHistory();
+      }
+    };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener(TRANSFER_HISTORY_EVENT, syncHistory);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener(TRANSFER_HISTORY_EVENT, syncHistory);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   return (
@@ -223,6 +249,115 @@ export default function App() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Local Recent Transfer History Section */}
+        <section
+          aria-label="Historique local des transferts récents"
+          data-testid="transfer-history-section"
+          className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
+                  Historique local des transferts
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  Stocké uniquement dans ce navigateur
+                </p>
+              </div>
+            </div>
+
+            {transferHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => clearTransferHistory()}
+                aria-label="Effacer l'historique local des transferts"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-red-500/40 dark:hover:bg-red-950/30 dark:hover:text-red-300"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Effacer</span>
+              </button>
+            )}
+          </div>
+
+          {transferHistory.length === 0 ? (
+            <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-3 text-center text-xs text-slate-500 dark:border-white/[0.08] dark:bg-[#07090B]/40 dark:text-zinc-400">
+              Aucun transfert récent enregistré sur cet appareil.
+            </p>
+          ) : (
+            <ul className="mt-3 max-h-60 space-y-2 overflow-y-auto pr-0.5" aria-label="Liste des transferts récents">
+              {transferHistory.map((entry) => {
+                const isSent = entry.direction === 'sent';
+                const summary = formatHistoryFileSummary(entry.fileNames);
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-white/[0.08] dark:bg-[#07090B]/50"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                          isSent
+                            ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : 'bg-slate-200/70 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-200'
+                        }`}
+                      >
+                        {isSent ? (
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                      </span>
+
+                      <div className="min-w-0">
+                        <p
+                          title={entry.fileNames.join(', ')}
+                          className="truncate text-xs font-semibold text-slate-900 dark:text-white"
+                        >
+                          {summary}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                          <time dateTime={entry.timestampIso}>
+                            {formatTransferHistoryDate(entry.timestampIso)}
+                          </time>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            {entry.mode === 'cloud' ? (
+                              <Cloud className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Wifi className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            )}
+                            <span>{entry.mode === 'cloud' ? 'Cloud 24h' : 'Direct P2P'}</span>
+                          </span>
+                          {entry.totalBytes > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums">{formatBytes(entry.totalBytes)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                        isSent
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'bg-slate-200/80 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300'
+                      }`}
+                    >
+                      {isSent ? 'Envoyé' : 'Reçu'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </main>
 
       <footer className="relative z-10 mx-auto mt-10 max-w-xl px-4 text-center">

@@ -59,6 +59,7 @@ import {
   parseCloudUrlFromInput,
   requestCloudDownloadUrl,
 } from '../utils/cloudClient';
+import { recordTransferHistory } from '../utils/transferHistory';
 import { QrScannerModal } from './QrScannerModal';
 import { CopyAnimatedButton } from './CopyAnimatedButton';
 import { TransferLottieBanner } from './TransferLottieBanner';
@@ -380,6 +381,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           setCloudTotalBytes(finalBlob.size);
           setCloudBytesReceived(finalBlob.size);
           setCloudStatus('completed');
+          recordTransferHistory({
+            id: `cloud-recv-${target.fileId}`,
+            direction: 'received',
+            mode: 'cloud',
+            fileNames: [resolvedName],
+            totalBytes: finalBlob.size,
+          });
           triggerBrowserDownload(objectUrl, resolvedName);
           return;
         }
@@ -436,6 +444,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
         setCloudTotalBytes(finalBlob.size);
         setCloudBytesReceived(finalBlob.size);
         setCloudStatus('completed');
+        recordTransferHistory({
+          id: `cloud-recv-${simEntry.fileId}`,
+          direction: 'received',
+          mode: 'cloud',
+          fileNames: [simEntry.fileName],
+          totalBytes: finalBlob.size,
+        });
         triggerBrowserDownload(objectUrl, simEntry.fileName);
       } catch (err) {
         if (abortController.signal.aborted) return;
@@ -642,6 +657,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               setBytesReceived(payload.byteLength);
               setVerifiedSha256(localHash);
               setIntegrityVerified(localHash === payload.sha256);
+              recordTransferHistory({
+                direction: 'received',
+                mode: 'p2p',
+                fileNames: ['Note_Sharea.txt'],
+                totalBytes: payload.byteLength,
+              });
               return;
             }
 
@@ -701,6 +722,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 } else if (allItems.length === 1 && !selfDestructRef.current) {
                   triggerBrowserDownload(allItems[0].objectUrl, allItems[0].name);
                 }
+
+                recordTransferHistory({
+                  direction: 'received',
+                  mode: 'p2p',
+                  fileNames: allItems.map((f) => f.name),
+                  totalBytes: allItems.reduce((acc, f) => acc + f.size, 0),
+                });
               }
 
               setStatus('completed');

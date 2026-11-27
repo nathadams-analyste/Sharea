@@ -149,10 +149,12 @@ export interface CloudHandlerDependencies {
   generateId?: (length?: number) => string;
 }
 
-function defaultCreateS3Client(config: R2Config): S3LikeClient {
+export function defaultCreateS3Client(config: R2Config): S3LikeClient {
   return new S3Client({
     region: 'auto',
     endpoint: config.endpoint,
+    requestChecksumCalculation: 'WHEN_REQUIRED',
+    responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: {
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,

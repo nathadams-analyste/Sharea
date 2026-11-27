@@ -12,6 +12,7 @@ import {
   DOWNLOAD_URL_TTL_SECONDS,
   MAX_CLOUD_UPLOAD_BYTES,
   UPLOAD_URL_TTL_SECONDS,
+  defaultCreateS3Client,
   handleCloudPost,
   isValidCloudFileId,
   sanitizeFileName,
@@ -224,4 +225,44 @@ test('functions/api/cloud get-download-url checks fileId regex, HeadObject, hand
   assert.equal(okData.fileId, 'Ab12_Cd-34');
   assert.equal(okData.fileName, 'Vacances_iPhone.HEIC');
   assert.equal(okData.size, 4200000);
+});
+
+test('functions/api/cloud S3Client disables automatic CRC32 checksum query params on presigned PutObjectCommand', async () => {
+  const s3Client = defaultCreateS3Client({
+    endpoint: MOCK_ENV.R2_ENDPOINT,
+    accessKeyId: MOCK_ENV.R2_ACCESS_KEY_ID,
+    secretAccessKey: MOCK_ENV.R2_SECRET_ACCESS_KEY,
+    bucketName: MOCK_ENV.R2_BUCKET_NAME,
+  }) as unknown as {
+    config: {
+      requestChecksumCalculation?: () => Promise<string>;
+      responseChecksumValidation?: () => Promise<string>;
+    };
+  };
+
+  assert.equal(await s3Client.config.requestChecksumCalculation?.(), 'WHEN_REQUIRED');
+  assert.equal(await s3Client.config.responseChecksumValidation?.(), 'WHEN_REQUIRED');
+
+  const req = new Request('https://sharea.pages.dev/api/cloud', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'get-upload-url',
+      fileSize: 4096,
+      fileName: 'photo.heic',
+      contentType: 'application/octet-stream',
+    }),
+  });
+
+  const res = await handleCloudPost(req, MOCK_ENV, {
+    generateId: () => 'Zy98Xw76',
+  });
+  assert.equal(res.status, 200);
+  const data = (await res.json()) as { uploadUrl: string; fileId: string };
+  assert.equal(data.fileId, 'Zy98Xw76');
+
+  const signedUrl = new URL(data.uploadUrl);
+  assert.equal(signedUrl.searchParams.has('x-amz-checksum-crc32'), false);
+  assert.equal(signedUrl.searchParams.has('x-amz-sdk-checksum-algorithm'), false);
+  assert.ok(signedUrl.searchParams.has('X-Amz-Signature'));
 });
