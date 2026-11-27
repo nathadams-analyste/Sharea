@@ -22,7 +22,7 @@ const DEFAULT_TRANSFER_LOTTIE_JSON = {
   op: 120,
   w: 440,
   h: 108,
-  nm: 'RawDropEmeraldStream',
+  nm: 'ShareaEmeraldStream',
   ddd: 0,
   assets: [],
   layers: [

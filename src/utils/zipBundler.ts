@@ -11,7 +11,7 @@ export interface ZipSourceEntry {
  */
 export async function createUncompressedZip(
   entries: readonly ZipSourceEntry[],
-  archiveName = 'RawDrop_Transfer.zip'
+  archiveName = 'Sharea_Transfer.zip'
 ): Promise<{ blob: Blob; filename: string }> {
   const zip = new JSZip();
   const usedNames = new Map<string, number>();

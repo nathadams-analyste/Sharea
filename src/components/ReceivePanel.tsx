@@ -693,7 +693,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 if (zipBundledRef.current && allItems.length > 1) {
                   const { blob: zipBlob, filename } = await createUncompressedZip(
                     allItems.map((f) => ({ name: f.name, blob: f.blob })),
-                    `RawDrop_${normalized}.zip`
+                    `Sharea_${normalized}.zip`
                   );
                   const zipUrl = URL.createObjectURL(zipBlob);
                   objectUrlsRef.current.push(zipUrl);

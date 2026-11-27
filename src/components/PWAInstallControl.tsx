@@ -16,7 +16,7 @@ export const PWAInstallControl: React.FC = () => {
       <button
         type="button"
         onClick={install}
-        aria-label="Installer l'application RawDrop"
+        aria-label="Installer l'application Sharea"
         className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 whitespace-nowrap shrink-0"
       >
         <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -31,7 +31,7 @@ export const PWAInstallControl: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          aria-label="Installer RawDrop sur iPhone"
+          aria-label="Installer Sharea sur iPhone"
           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:border-emerald-500/50 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 whitespace-nowrap shrink-0"
         >
           <Download className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -48,7 +48,7 @@ export const PWAInstallControl: React.FC = () => {
             <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-zinc-900/95 dark:backdrop-blur-xl">
               <div className="flex items-start justify-between gap-4">
                 <h2 id="ios-install-title" className="text-lg font-semibold text-slate-900 dark:text-white">
-                  Installer RawDrop sur iPhone
+                  Installer Sharea sur iPhone
                 </h2>
                 <button
                   type="button"

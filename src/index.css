@@ -30,7 +30,7 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-@keyframes rawdrop-shimmer {
+@keyframes sharea-shimmer {
   0% {
     transform: translateX(-140%) skewX(-20deg);
   }
@@ -40,7 +40,7 @@
 }
 
 .animate-shimmer {
-  animation: rawdrop-shimmer 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: sharea-shimmer 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

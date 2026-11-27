@@ -27,7 +27,7 @@ export const MODE_LIMITS: Record<TransferMode, number> = {
 
 export const P2P_MOBILE_WARNING_BYTES = 3 * GB; // 3 Go discrete mobile warning threshold
 
-export const PEER_ID_PREFIX = 'rawdrop-';
+export const PEER_ID_PREFIX = 'sharea-';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

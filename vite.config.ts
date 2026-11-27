@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['favicon.svg', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'RawDrop',
-          short_name: 'RawDrop',
+          name: 'Sharea',
+          short_name: 'Sharea',
           description: 'Transfert direct sans compression de photos et vidéos originales entre iPhone, Android et PC.',
           theme_color: '#07090B',
           background_color: '#07090B',

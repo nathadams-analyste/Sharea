@@ -93,10 +93,10 @@ test('generateShortCode produces valid 6-character alphanumeric codes', () => {
 
 test('extractCodeFromInput handles raw codes, lowercase, and full share URLs', () => {
   assert.equal(extractCodeFromInput(' a7k9p2 '), 'A7K9P2');
-  assert.equal(extractCodeFromInput('https://rawdrop.app/?id=x9m4q2'), 'X9M4Q2');
+  assert.equal(extractCodeFromInput('https://sharea.app/?id=x9m4q2'), 'X9M4Q2');
   assert.equal(extractCodeFromInput('http://localhost:3000/?tab=receive&id=B3N7W8'), 'B3N7W8');
-  assert.equal(toPeerId('a7k9p2'), 'rawdrop-A7K9P2');
-  assert.equal(buildShareUrl('https://rawdrop.app/', 'a7k9p2'), 'https://rawdrop.app/?id=A7K9P2');
+  assert.equal(toPeerId('a7k9p2'), 'sharea-A7K9P2');
+  assert.equal(buildShareUrl('https://sharea.app/', 'a7k9p2'), 'https://sharea.app/?id=A7K9P2');
 });
 
 test('validateFileBatch enforces 5 Go limit in P2P mode and triggers mobile warning above 3 Go', () => {

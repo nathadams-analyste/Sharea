@@ -513,7 +513,7 @@ export const SendPanel: React.FC = () => {
             }))
           : [
               {
-                name: 'Note_RawDrop.txt',
+                name: 'Note_Sharea.txt',
                 mimeType: 'text/plain',
                 size: preparedTotalBytes,
                 lastModified: Date.now(),
@@ -662,7 +662,7 @@ export const SendPanel: React.FC = () => {
       setActiveEncryptionKeyBase64(keyBase64Url);
       setTransferStartMs(Date.now());
 
-      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rawdrop.app';
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sharea.app';
 
       try {
         // 1. Build single lossless payload (raw file, uncompressed ZIP, or UTF-8 note)
@@ -673,7 +673,7 @@ export const SendPanel: React.FC = () => {
 
         if (payloadKind === 'text') {
           payloadBlob = new Blob([quickText], { type: 'text/plain;charset=utf-8' });
-          displayName = 'Note_RawDrop.txt';
+          displayName = 'Note_Sharea.txt';
           originalMimeType = 'text/plain';
         } else if (preparedFiles.length === 1) {
           payloadBlob = preparedFiles[0].blob;
@@ -683,7 +683,7 @@ export const SendPanel: React.FC = () => {
           setCloudPhaseLabel('Assemblage archive .ZIP (0 % compression)...');
           const bundled = await createUncompressedZip(
             preparedFiles.map((f) => ({ name: f.name, blob: f.blob })),
-            `RawDrop_${generateShortCode(6)}.zip`
+            `Sharea_${generateShortCode(6)}.zip`
           );
           payloadBlob = bundled.blob;
           displayName = bundled.filename;
@@ -714,7 +714,7 @@ export const SendPanel: React.FC = () => {
 
         const apiResult = await requestCloudUploadUrl({
           fileName: displayName,
-          size: uploadSize,
+          fileSize: uploadSize,
           contentType: 'application/octet-stream',
         });
         if (abortController.signal.aborted) return;
@@ -957,7 +957,7 @@ export const SendPanel: React.FC = () => {
 
   const shareUrl = useMemo(() => {
     if (!peerCode) return '';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rawdrop.app';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sharea.app';
     return buildShareUrl(origin, peerCode, activeEncryptionKeyBase64);
   }, [activeEncryptionKeyBase64, peerCode]);
 
@@ -1112,7 +1112,7 @@ export const SendPanel: React.FC = () => {
         >
           <input
             ref={fileInputRef}
-            id="rawdrop-file-input"
+            id="sharea-file-input"
             type="file"
             multiple
             tabIndex={-1}

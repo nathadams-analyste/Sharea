@@ -132,7 +132,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
                     id="how-it-works-title"
                     className="text-base font-bold text-slate-900 dark:text-white"
                   >
-                    Fonctionnement de RawDrop
+                    Fonctionnement de Sharea
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-zinc-400">
                     Transfert direct, confidentiel et vérifié 100 % côté client
@@ -219,7 +219,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({ isOpen, onClos
             <p className="mt-3.5 text-center text-[11px] text-slate-400 dark:text-zinc-500">
               © 2026 Raphael Business Pro •{' '}
               <a
-                href="mailto:raphaelbusinesspro@outlook.com?subject=Contact%20depuis%20RawDrop"
+                href="mailto:raphaelbusinesspro@outlook.com?subject=Contact%20depuis%20Sharea"
                 className="font-medium text-slate-500 underline-offset-2 transition-colors hover:text-emerald-600 hover:underline dark:text-zinc-400 dark:hover:text-emerald-400"
               >
                 raphaelbusinesspro@outlook.com

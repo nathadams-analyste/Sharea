@@ -3,12 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>RawDrop — Transfert de médias sans compression</title>
+    <title>Sharea — Transfert de fichiers sans compression</title>
     <meta
       name="description"
       content="Transfert direct sans aucune compression de photos et vidéos originales (.HEIC, .MOV, .RAW, .MP4) entre iPhone, Android et PC."
     />
-    <meta property="og:title" content="RawDrop — Transfert de médias sans compression" />
+    <meta property="og:title" content="Sharea — Transfert de fichiers sans compression" />
     <meta
       property="og:description"
       content="Envoyez vos photos et vidéos originales en qualité binaire brute entre iPhone, Android et PC."
@@ -19,7 +19,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RawDrop" />
+    <meta name="apple-mobile-web-app-title" content="Sharea" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,7 +31,7 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem('rawdrop-theme');
+          var t = localStorage.getItem('sharea-theme') || localStorage.getItem('rawdrop-theme');
           if (t === 'light') {
             document.documentElement.classList.remove('dark');
             document.documentElement.style.colorScheme = 'light';

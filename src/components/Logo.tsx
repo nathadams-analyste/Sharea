@@ -36,11 +36,11 @@ export const LogoIcon = ({ className = 'w-8 h-8' }: { className?: string }) => (
   </svg>
 );
 
-export const RawDropLogo = () => (
+export const ShareaLogo = () => (
   <div className="flex items-center gap-2.5 select-none font-semibold text-xl tracking-tight">
     <LogoIcon className="w-8 h-8 shrink-0" />
     <span className="text-slate-900 dark:text-white">
-      Raw<span className="text-emerald-500 font-bold">Drop</span>
+      Shar<span className="text-emerald-500 font-bold">ea</span>
     </span>
   </div>
 );

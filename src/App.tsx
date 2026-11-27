@@ -6,7 +6,7 @@ import { ReceivePanel } from './components/ReceivePanel';
 import { TransferLottieBanner } from './components/TransferLottieBanner';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { AboutContactModal } from './components/AboutContactModal';
-import { RawDropLogo } from './components/Logo';
+import { ShareaLogo } from './components/Logo';
 import { OfflineBanner, PWAInstallControl } from './components/PWAInstallControl';
 import { useTheme } from './hooks/useTheme';
 import { extractKeyFromHash } from './utils/crypto';
@@ -81,10 +81,10 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
           <a
             href="/"
-            aria-label="RawDrop"
+            aria-label="Sharea"
             className="inline-flex items-center whitespace-nowrap shrink-0"
           >
-            <RawDropLogo />
+            <ShareaLogo />
           </a>
 
           <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
@@ -112,7 +112,7 @@ export default function App() {
                   >
                     {isSelected && (
                       <motion.span
-                        layoutId="rawdrop-active-tab"
+                        layoutId="sharea-active-tab"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         className="absolute inset-0 -z-10 rounded-full bg-emerald-600 shadow-sm shadow-emerald-600/25 dark:bg-emerald-500 dark:shadow-[0_0_18px_rgba(16,185,129,0.45)]"
                       />
@@ -227,7 +227,7 @@ export default function App() {
 
       <footer className="relative z-10 mx-auto mt-10 max-w-xl px-4 text-center">
         <p className="text-xs text-slate-400 dark:text-zinc-500">
-          RawDrop • Une solution développée par{' '}
+          Sharea • Une solution développée par{' '}
           <button
             type="button"
             onClick={() => setIsAboutOpen(true)}

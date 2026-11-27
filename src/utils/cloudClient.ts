@@ -81,7 +81,7 @@ export function buildCloudShareUrl(
   const cleanOrigin = origin.replace(/\/+$/, '');
   const params = new URLSearchParams();
   params.set('cloud', fileId.trim());
-  params.set('name', fileName.trim() || 'RawDrop_file');
+  params.set('name', fileName.trim() || 'sharea-file');
 
   if (typeof options?.size === 'number' && Number.isFinite(options.size) && options.size > 0) {
     params.set('size', String(Math.round(options.size)));
@@ -121,7 +121,7 @@ export function parseCloudShareParams(search: string, hash = ''): CloudLinkParam
 
   return {
     fileId: rawCloudId,
-    fileName: rawName && rawName.length > 0 ? rawName : 'RawDrop_file',
+    fileName: rawName && rawName.length > 0 ? rawName : 'sharea-file',
     size: Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : null,
     mimeType: rawMime && rawMime.length > 0 ? rawMime : 'application/octet-stream',
     pinHash: rawPinHash && rawPinHash.length > 0 ? rawPinHash : null,
@@ -148,7 +148,7 @@ export function parseCloudUrlFromInput(rawInput: string): CloudLinkParams | null
 }
 
 export async function computeCloudPinCommitment(fileId: string, pin: string): Promise<string> {
-  const payload = new TextEncoder().encode(`rawdrop-cloud-pin:${fileId.trim()}:${pin.trim()}`);
+  const payload = new TextEncoder().encode(`sharea-cloud-pin:${fileId.trim()}:${pin.trim()}`);
   const copy = new Uint8Array(payload.byteLength);
   copy.set(payload);
   const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer);
@@ -166,7 +166,7 @@ function isSafeHttpUrl(url: string): boolean {
 
 export async function requestCloudUploadUrl(params: {
   fileName: string;
-  size: number;
+  fileSize: number;
   contentType: string;
 }): Promise<CloudUploadUrlResponse> {
   let response: Response;
@@ -177,7 +177,7 @@ export async function requestCloudUploadUrl(params: {
       body: JSON.stringify({
         action: 'get-upload-url',
         fileName: params.fileName,
-        size: params.size,
+        fileSize: params.fileSize,
         contentType: params.contentType,
       }),
     });

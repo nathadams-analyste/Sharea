@@ -14,21 +14,21 @@ import {
   UPLOAD_URL_TTL_SECONDS,
   handleCloudPost,
   isValidCloudFileId,
-  sanitizeDownloadFilename,
+  sanitizeFileName,
 } from '../../functions/api/cloud';
 
 const MOCK_ENV = {
   R2_ENDPOINT: 'https://account123.r2.cloudflarestorage.com',
   R2_ACCESS_KEY_ID: 'test-access-key',
   R2_SECRET_ACCESS_KEY: 'test-secret-key',
-  R2_BUCKET_NAME: 'rawdrop-bucket',
+  R2_BUCKET_NAME: 'sharea-bucket',
 };
 
 test('buildCloudShareUrl and parseCloudShareParams preserve name, size, pinHash, and #key fragment', async () => {
   const { keyBase64Url } = await generateEncryptionKey();
   const pinHash = await computeCloudPinCommitment('Ab34Cd56', '4829');
 
-  const url = buildCloudShareUrl('https://rawdrop.pages.dev/', 'Ab34Cd56', 'IMG_2048.HEIC', {
+  const url = buildCloudShareUrl('https://sharea.pages.dev/', 'Ab34Cd56', 'IMG_2048.HEIC', {
     size: 18432000,
     mimeType: 'image/heic',
     encryptionKey: keyBase64Url,
@@ -38,7 +38,7 @@ test('buildCloudShareUrl and parseCloudShareParams preserve name, size, pinHash,
     sha256: '0123456789abcdef0123456789abcdef',
   });
 
-  assert.ok(url.startsWith('https://rawdrop.pages.dev/?cloud=Ab34Cd56'));
+  assert.ok(url.startsWith('https://sharea.pages.dev/?cloud=Ab34Cd56'));
   assert.ok(url.includes('name=IMG_2048.HEIC'));
   assert.ok(url.endsWith(`#key=${keyBase64Url}`));
   // Plaintext PIN must never appear in the generated share URL
@@ -63,10 +63,10 @@ test('buildCloudShareUrl and parseCloudShareParams preserve name, size, pinHash,
 });
 
 test('functions/api/cloud returns 503 simulationFallback when R2 env vars are absent', async () => {
-  const req = new Request('https://rawdrop.pages.dev/api/cloud', {
+  const req = new Request('https://sharea.pages.dev/api/cloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'get-upload-url', size: 1024, fileName: 'test.heic' }),
+    body: JSON.stringify({ action: 'get-upload-url', fileSize: 1024, fileName: 'test.heic' }),
   });
 
   const res = await handleCloudPost(req, {});
@@ -75,32 +75,38 @@ test('functions/api/cloud returns 503 simulationFallback when R2 env vars are ab
   assert.equal(data.simulationFallback, true);
 });
 
-test('functions/api/cloud get-upload-url enforces 2 Go limit and signs 15-min PutObjectCommand', async () => {
-  const oversizedReq = new Request('https://rawdrop.pages.dev/api/cloud', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'get-upload-url',
-      size: MAX_CLOUD_UPLOAD_BYTES + 1,
-      fileName: 'huge.mov',
-    }),
-  });
+test('functions/api/cloud get-upload-url validates fileSize strictly, locks ContentLength, and signs 15-min PutObjectCommand', async () => {
+  const invalidPayloads = [
+    { action: 'get-upload-url', fileName: 'missing_size.mov' },
+    { action: 'get-upload-url', fileSize: 0, fileName: 'zero.mov' },
+    { action: 'get-upload-url', fileSize: -5, fileName: 'neg.mov' },
+    { action: 'get-upload-url', fileSize: 12.5, fileName: 'float.mov' },
+    { action: 'get-upload-url', fileSize: '1024', fileName: 'str.mov' },
+    { action: 'get-upload-url', fileSize: MAX_CLOUD_UPLOAD_BYTES + 1, fileName: 'huge.mov' },
+  ];
 
-  const oversizedRes = await handleCloudPost(oversizedReq, MOCK_ENV, {
-    createS3Client: () => ({ send: async () => ({}) }),
-    signUrl: async () => 'https://signed.example/put',
-  });
-  assert.equal(oversizedRes.status, 400);
+  for (const payload of invalidPayloads) {
+    const badReq = new Request('https://sharea.pages.dev/api/cloud', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const badRes = await handleCloudPost(badReq, MOCK_ENV, {
+      createS3Client: () => ({ send: async () => ({}) }),
+      signUrl: async () => 'https://signed.example/put',
+    });
+    assert.equal(badRes.status, 400);
+  }
 
   let capturedCommand: PutObjectCommand | null = null;
   let capturedTtl = 0;
 
-  const validReq = new Request('https://rawdrop.pages.dev/api/cloud', {
+  const validReq = new Request('https://sharea.pages.dev/api/cloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       action: 'get-upload-url',
-      size: MAX_CLOUD_UPLOAD_BYTES,
+      fileSize: MAX_CLOUD_UPLOAD_BYTES,
       fileName: 'RAW_PHOTO.DNG',
       contentType: 'application/octet-stream',
     }),
@@ -112,7 +118,7 @@ test('functions/api/cloud get-upload-url enforces 2 Go limit and signs 15-min Pu
     signUrl: async (_client, command, opts) => {
       capturedCommand = command as PutObjectCommand;
       capturedTtl = opts.expiresIn;
-      return 'https://account123.r2.cloudflarestorage.com/rawdrop-bucket/transfers/Ab12Cd34?sig=ok';
+      return 'https://account123.r2.cloudflarestorage.com/sharea-bucket/transfers/Ab12Cd34?sig=ok';
     },
   });
 
@@ -123,14 +129,19 @@ test('functions/api/cloud get-upload-url enforces 2 Go limit and signs 15-min Pu
   assert.equal(capturedTtl, UPLOAD_URL_TTL_SECONDS);
   const verifiedPut = capturedCommand as PutObjectCommand | null;
   assert.ok(verifiedPut instanceof PutObjectCommand);
-  assert.equal(verifiedPut.input.Bucket, 'rawdrop-bucket');
+  assert.equal(verifiedPut.input.Bucket, 'sharea-bucket');
   assert.equal(verifiedPut.input.Key, 'transfers/Ab12Cd34');
+  assert.equal(verifiedPut.input.ContentLength, MAX_CLOUD_UPLOAD_BYTES);
 });
 
-test('functions/api/cloud get-download-url checks HeadObject, handles 404, sanitizes filename, and signs 1h GetObjectCommand', async () => {
-  // Path traversal fileId must be rejected cleanly
+test('functions/api/cloud get-download-url checks fileId regex, HeadObject, handles 404, sanitizes filename, and signs 1h GetObjectCommand', async () => {
+  // Path traversal and out-of-range fileId must be rejected cleanly
   assert.equal(isValidCloudFileId('../secret'), false);
-  const badIdReq = new Request('https://rawdrop.pages.dev/api/cloud', {
+  assert.equal(isValidCloudFileId('abc'), false);
+  assert.equal(isValidCloudFileId('a'.repeat(33)), false);
+  assert.equal(isValidCloudFileId('Ab12_Cd-34'), true);
+
+  const badIdReq = new Request('https://sharea.pages.dev/api/cloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'get-download-url', fileId: '../secret', fileName: 'x.jpg' }),
@@ -142,7 +153,7 @@ test('functions/api/cloud get-download-url checks HeadObject, handles 404, sanit
   assert.equal(badIdRes.status, 400);
 
   // Missing object in R2 returns 404
-  const missingReq = new Request('https://rawdrop.pages.dev/api/cloud', {
+  const missingReq = new Request('https://sharea.pages.dev/api/cloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'get-download-url', fileId: 'Ab12Cd34', fileName: 'photo.heic' }),
@@ -159,19 +170,21 @@ test('functions/api/cloud get-download-url checks HeadObject, handles 404, sanit
   });
   assert.equal(missingRes.status, 404);
 
-  // Existing object returns 1-hour presigned URL with attachment disposition
+  // Sanitize filename strips control/newline/quotes/slashes/semicolon, caps at 150 chars, defaults to sharea-file
+  assert.equal(sanitizeFileName('../../bad";\r\nphoto.heic'), '....badphoto.heic');
+  assert.equal(sanitizeFileName('"\r\n/\\;\x00'), 'sharea-file');
+  assert.equal(sanitizeFileName('a'.repeat(200)).length, 150);
+
   let sawHead = false;
   let capturedGet: GetObjectCommand | null = null;
   let capturedTtl = 0;
 
-  assert.equal(sanitizeDownloadFilename('../../bad";\r\nphoto.heic'), 'bad____photo.heic');
-
-  const okReq = new Request('https://rawdrop.pages.dev/api/cloud', {
+  const okReq = new Request('https://sharea.pages.dev/api/cloud', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       action: 'get-download-url',
-      fileId: 'Ab12Cd34',
+      fileId: 'Ab12_Cd-34',
       fileName: 'Vacances_iPhone.HEIC',
     }),
   });
@@ -188,7 +201,7 @@ test('functions/api/cloud get-download-url checks HeadObject, handles 404, sanit
     signUrl: async (_client, cmd, opts) => {
       capturedGet = cmd as GetObjectCommand;
       capturedTtl = opts.expiresIn;
-      return 'https://account123.r2.cloudflarestorage.com/rawdrop-bucket/transfers/Ab12Cd34?get=ok';
+      return 'https://account123.r2.cloudflarestorage.com/sharea-bucket/transfers/Ab12_Cd-34?get=ok';
     },
   });
 
@@ -208,7 +221,7 @@ test('functions/api/cloud get-download-url checks HeadObject, handles 404, sanit
     fileName: string;
     size: number;
   };
-  assert.equal(okData.fileId, 'Ab12Cd34');
+  assert.equal(okData.fileId, 'Ab12_Cd-34');
   assert.equal(okData.fileName, 'Vacances_iPhone.HEIC');
   assert.equal(okData.size, 4200000);
 });

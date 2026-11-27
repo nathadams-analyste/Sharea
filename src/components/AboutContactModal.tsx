@@ -28,7 +28,7 @@ const SERVICES = [
 ] as const;
 
 const CONTACT_EMAIL = 'raphaelbusinesspro@outlook.com';
-const MAILTO_HREF = `mailto:${CONTACT_EMAIL}?subject=Contact%20depuis%20RawDrop`;
+const MAILTO_HREF = `mailto:${CONTACT_EMAIL}?subject=Contact%20depuis%20Sharea`;
 
 export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, onClose }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -124,7 +124,7 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    Créateur de RawDrop
+                    Créateur de Sharea
                   </p>
                 </div>
               </div>

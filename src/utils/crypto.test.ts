@@ -39,7 +39,7 @@ test('AES-GCM 256-bit encryptChunk and decryptChunk restore binary data bit-for-
 
 test('encryptChunk generates unique 12-byte random IVs per invocation', async () => {
   const { key } = await generateEncryptionKey();
-  const sample = new TextEncoder().encode('RawDrop-Zero-Compression-Media').buffer;
+  const sample = new TextEncoder().encode('Sharea-Zero-Compression-Media').buffer;
 
   const first = new Uint8Array(await encryptChunk(sample, key));
   const second = new Uint8Array(await encryptChunk(sample, key));
@@ -72,12 +72,12 @@ test('encryptText and decryptText roundtrip UTF-8 strings accurately', async () 
 
 test('attachKeyToFragment and extractKeyFromHash handle #key= URL fragments cleanly', async () => {
   const { keyBase64Url } = await generateEncryptionKey();
-  const url = attachKeyToFragment('https://rawdrop.app/?cloud=abcd1234', keyBase64Url);
+  const url = attachKeyToFragment('https://sharea.app/?cloud=abcd1234', keyBase64Url);
 
   assert.ok(url.includes(`#key=${keyBase64Url}`));
   assert.equal(extractKeyFromHash(url), keyBase64Url);
   assert.equal(extractKeyFromHash(`#key=${keyBase64Url}`), keyBase64Url);
-  assert.equal(extractKeyFromHash('https://rawdrop.app/?id=A7K9P2'), null);
+  assert.equal(extractKeyFromHash('https://sharea.app/?id=A7K9P2'), null);
 });
 
 test('encryptBlobForCloud and decryptCloudBuffer restore multi-chunk blobs bit-for-bit', async () => {

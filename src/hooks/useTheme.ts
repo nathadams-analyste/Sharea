@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'rawdrop-theme';
+export const THEME_STORAGE_KEY = 'sharea-theme';
 
 export function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'dark';
   try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const stored =
+      window.localStorage.getItem(THEME_STORAGE_KEY) ||
+      window.localStorage.getItem('rawdrop-theme');
     if (stored === 'light' || stored === 'dark') {
       return stored;
     }

@@ -114,21 +114,18 @@ export function generateCloudFileId(length = 8): string {
 }
 
 export function isValidCloudFileId(fileId: unknown): fileId is string {
-  return typeof fileId === 'string' && /^[a-zA-Z0-9]{6,24}$/.test(fileId.trim());
+  return typeof fileId === 'string' && /^[a-zA-Z0-9_-]{6,32}$/.test(fileId.trim());
 }
 
-export function sanitizeDownloadFilename(rawName: unknown): string {
-  if (typeof rawName !== 'string') return 'RawDrop_file';
-  // Remove directory components, control chars, quotes, and header delimiters
-  const baseName = rawName.split(/[\\/]/).pop() ?? '';
-  const cleaned = baseName
-    .replace(/[\u0000-\u001f\u007f";]/g, '_')
-    .replace(/\s+/g, ' ')
+export function sanitizeFileName(name: unknown): string {
+  if (typeof name !== 'string') return 'sharea-file';
+  const cleaned = name
+    .replace(/[\x00-\x1F\x7F\r\n"'/\\;]/g, '')
     .trim()
-    .slice(0, 180);
+    .slice(0, 150);
 
   if (!cleaned || cleaned === '.' || cleaned === '..') {
-    return 'RawDrop_file';
+    return 'sharea-file';
   }
   return cleaned;
 }
@@ -220,17 +217,20 @@ export async function handleCloudPost(
   const generateId = deps.generateId ?? generateCloudFileId;
 
   if (action === 'get-upload-url') {
-    const size = body.size;
+    const fileSize = body.fileSize;
     if (
-      typeof size !== 'number' ||
-      !Number.isFinite(size) ||
-      !Number.isInteger(size) ||
-      size <= 0
+      typeof fileSize !== 'number' ||
+      !Number.isFinite(fileSize) ||
+      !Number.isInteger(fileSize) ||
+      fileSize <= 0
     ) {
-      return jsonResponse({ error: 'Taille de fichier invalide.' }, 400);
+      return jsonResponse(
+        { error: 'Paramètre fileSize manquant ou invalide (entier positif requis).' },
+        400
+      );
     }
 
-    if (size > MAX_CLOUD_UPLOAD_BYTES) {
+    if (fileSize > MAX_CLOUD_UPLOAD_BYTES) {
       return jsonResponse(
         {
           error: 'Taille maximale dépassée : le mode Lien Cloud 24h est limité à 2 Go (2 147 483 648 octets).',
@@ -247,6 +247,7 @@ export async function handleCloudPost(
       const command = new PutObjectCommand({
         Bucket: config.bucketName,
         Key: objectKey,
+        ContentLength: fileSize,
         ContentType: contentType,
       });
 
@@ -275,7 +276,7 @@ export async function handleCloudPost(
 
     const fileId = rawFileId.trim();
     const objectKey = toR2ObjectKey(fileId);
-    const fileName = sanitizeDownloadFilename(body.fileName);
+    const fileName = sanitizeFileName(body.fileName);
 
     let headResult: { ContentLength?: number; ContentType?: string } | undefined;
     try {

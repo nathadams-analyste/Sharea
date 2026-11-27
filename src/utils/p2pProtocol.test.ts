@@ -75,7 +75,7 @@ test('createUncompressedZip bundles multiple files with 0% STORE compression', a
     { name: 'VIDEO.MOV', blob: new Blob([bytesB], { type: 'video/quicktime' }) },
   ]);
 
-  assert.equal(filename, 'RawDrop_Transfer.zip');
+  assert.equal(filename, 'Sharea_Transfer.zip');
   const loaded = await JSZip.loadAsync(await blob.arrayBuffer());
   const extractedA = await loaded.file('PHOTO.HEIC')?.async('uint8array');
   const extractedB = await loaded.file('VIDEO.MOV')?.async('uint8array');
@@ -87,14 +87,14 @@ test('createUncompressedZip bundles multiple files with 0% STORE compression', a
 test('buildDemoCloudLink generates a 24h demo link with expiry and #key URL fragment', () => {
   const now = Date.UTC(2026, 10, 25, 10, 0, 0);
   const record = buildDemoCloudLink(
-    'https://rawdrop.app',
+    'https://sharea.app',
     [{ name: 'A.MOV', size: 1024 }],
     now,
     'files',
     undefined,
     { encryptionKey: 'mockAes256KeyBase64UrlValueHere12345' }
   );
-  assert.ok(record.url.startsWith('https://rawdrop.app/?cloud='));
+  assert.ok(record.url.startsWith('https://sharea.app/?cloud='));
   assert.ok(record.url.includes('#key=mockAes256KeyBase64UrlValueHere12345'));
   assert.equal(record.encrypted, true);
   assert.equal(record.totalBytes, 1024);
