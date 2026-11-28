@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDownLeft, ArrowUpRight, Clock, Cloud, HelpCircle, Moon, Sun, Trash2, Wifi } from 'lucide-react';
 import { SendPanel } from './components/SendPanel';
 import { ReceivePanel } from './components/ReceivePanel';
+import { ConvertPanel } from './components/ConvertPanel';
 import { TransferLottieBanner } from './components/TransferLottieBanner';
 import { HowItWorksModal } from './components/HowItWorksModal';
 import { AboutContactModal } from './components/AboutContactModal';
 import { ShareaLogo } from './components/Logo';
 import { OfflineBanner, PWAInstallControl } from './components/PWAInstallControl';
+import { TransferHistoryChart } from './components/TransferHistoryChart';
 import { useTheme } from './hooks/useTheme';
 import { extractKeyFromHash } from './utils/crypto';
 import { CloudLinkParams, parseCloudShareParams } from './utils/cloudClient';
@@ -22,7 +24,7 @@ import {
 } from './utils/transferHistory';
 import { extractCodeFromInput, formatBytes } from './utils/transferRules';
 
-type AppTab = 'send' | 'receive';
+type AppTab = 'send' | 'receive' | 'convert';
 
 interface InitialUrlParams {
   tab: AppTab;
@@ -64,12 +66,21 @@ function parseInitialUrl(): InitialUrlParams {
 export default function App() {
   const [initialUrl] = useState<InitialUrlParams>(() => parseInitialUrl());
   const [activeTab, setActiveTab] = useState<AppTab>(initialUrl.tab);
+  const [convertedTransferPayload, setConvertedTransferPayload] = useState<{
+    file: File;
+    token: number;
+  } | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [transferHistory, setTransferHistory] = useState<TransferHistoryEntry[]>(() =>
     readTransferHistory()
   );
   const { theme, toggleTheme } = useTheme();
+
+  const handleSendConvertedFile = (file: File) => {
+    setConvertedTransferPayload({ file, token: Date.now() });
+    setActiveTab('send');
+  };
 
   useEffect(() => {
     const onPopState = () => {
@@ -102,9 +113,9 @@ export default function App() {
         className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(16,185,129,0.06),transparent)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(16,185,129,0.08),transparent)]"
       />
 
-      {/* Minimalist Top Bar: Logo + Tabs + Theme Switch + Fonctionnement */}
+      {/* Minimalist Top Bar: Logo + Tabs + Install + Theme Switch + Fonctionnement */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl transition-colors duration-200 dark:border-white/[0.06] dark:bg-[#07090B]/80">
-        <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
           <a
             href="/"
             aria-label="Sharea"
@@ -114,15 +125,20 @@ export default function App() {
           </a>
 
           <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
-            {/* Segmented Pill Tabs */}
+            {/* Desktop / Tablet Segmented Pill Tabs */}
             <div
               role="tablist"
-              aria-label="Choisir entre envoyer ou recevoir"
-              className="relative inline-grid grid-cols-2 rounded-full border border-slate-200 bg-slate-100 p-0.5 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl sm:p-1"
+              aria-label="Choisir entre envoyer, recevoir ou convertir"
+              className="relative hidden sm:inline-grid grid-cols-3 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
             >
-              {(['send', 'receive'] as const).map((tabKey) => {
+              {(
+                [
+                  { key: 'send', label: 'Envoyer' },
+                  { key: 'receive', label: 'Recevoir' },
+                  { key: 'convert', label: 'Convertir' },
+                ] as const
+              ).map(({ key: tabKey, label }) => {
                 const isSelected = activeTab === tabKey;
-                const label = tabKey === 'send' ? 'Envoyer' : 'Recevoir';
                 return (
                   <button
                     key={tabKey}
@@ -130,7 +146,7 @@ export default function App() {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setActiveTab(tabKey)}
-                    className={`relative z-10 min-h-[34px] rounded-full px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 sm:min-h-[36px] sm:px-3.5 ${
+                    className={`relative z-10 min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 md:px-3.5 ${
                       isSelected
                         ? 'text-white dark:text-zinc-950'
                         : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -138,7 +154,7 @@ export default function App() {
                   >
                     {isSelected && (
                       <motion.span
-                        layoutId="sharea-active-tab"
+                        layoutId="sharea-active-tab-desktop"
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         className="absolute inset-0 -z-10 rounded-full bg-emerald-600 shadow-sm shadow-emerald-600/25 dark:bg-emerald-500 dark:shadow-[0_0_18px_rgba(16,185,129,0.45)]"
                       />
@@ -148,6 +164,8 @@ export default function App() {
                 );
               })}
             </div>
+
+            <PWAInstallControl />
 
             {/* Light / Dark Theme Switch */}
             <motion.button
@@ -193,13 +211,53 @@ export default function App() {
               onClick={() => setIsHelpOpen(true)}
               whileTap={{ scale: 0.96 }}
               aria-label="Fonctionnement"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300 whitespace-nowrap sm:px-3"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300 whitespace-nowrap md:px-3"
             >
               <HelpCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              <span className="hidden sm:inline">Fonctionnement</span>
+              <span className="hidden md:inline">Fonctionnement</span>
             </motion.button>
+          </div>
+        </div>
 
-            <PWAInstallControl />
+        {/* Mobile Segmented Pill Tabs */}
+        <div className="mx-auto max-w-3xl px-3 pb-2.5 sm:hidden">
+          <div
+            role="tablist"
+            aria-label="Choisir entre envoyer, recevoir ou convertir"
+            className="relative grid w-full grid-cols-3 rounded-full border border-slate-200 bg-slate-100 p-0.5 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
+          >
+            {(
+              [
+                { key: 'send', label: 'Envoyer' },
+                { key: 'receive', label: 'Recevoir' },
+                { key: 'convert', label: 'Convertir' },
+              ] as const
+            ).map(({ key: tabKey, label }) => {
+              const isSelected = activeTab === tabKey;
+              return (
+                <button
+                  key={tabKey}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tabKey)}
+                  className={`relative z-10 min-h-[36px] rounded-full px-2 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                    isSelected
+                      ? 'text-white dark:text-zinc-950'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  }`}
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId="sharea-active-tab-mobile"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 -z-10 rounded-full bg-emerald-600 shadow-sm shadow-emerald-600/25 dark:bg-emerald-500 dark:shadow-[0_0_18px_rgba(16,185,129,0.45)]"
+                    />
+                  )}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </header>
@@ -216,39 +274,46 @@ export default function App() {
           <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-[28px] [text-wrap:balance]">
             {activeTab === 'send'
               ? 'Partage direct sans perte'
-              : 'Réception binaire directe'}
+              : activeTab === 'receive'
+                ? 'Réception binaire directe'
+                : 'Convertisseur 100 % sans perte'}
           </h1>
 
           <TransferLottieBanner />
         </div>
 
-        <AnimatePresence mode="wait">
-          {activeTab === 'send' ? (
-            <motion.div
-              key="tab-send"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <SendPanel />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="tab-receive"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <ReceivePanel
-                initialCode={initialUrl.peerCode}
-                initialCloudLink={initialUrl.cloudLink}
-                initialEncryptionKey={initialUrl.encryptionKey}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {activeTab === 'send' ? (
+          <motion.div
+            key="tab-send"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <SendPanel incomingConvertedFile={convertedTransferPayload} />
+          </motion.div>
+        ) : activeTab === 'receive' ? (
+          <motion.div
+            key="tab-receive"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <ReceivePanel
+              initialCode={initialUrl.peerCode}
+              initialCloudLink={initialUrl.cloudLink}
+              initialEncryptionKey={initialUrl.encryptionKey}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="tab-convert"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <ConvertPanel onSendWithSharea={handleSendConvertedFile} />
+          </motion.div>
+        )}
 
         {/* Local Recent Transfer History Section */}
         <section
@@ -289,7 +354,9 @@ export default function App() {
               Aucun transfert récent enregistré sur cet appareil.
             </p>
           ) : (
-            <ul className="mt-3 max-h-60 space-y-2 overflow-y-auto pr-0.5" aria-label="Liste des transferts récents">
+            <>
+              <TransferHistoryChart entries={transferHistory} />
+              <ul className="mt-3 max-h-60 space-y-2 overflow-y-auto pr-0.5" aria-label="Liste des transferts récents">
               {transferHistory.map((entry) => {
                 const isSent = entry.direction === 'sent';
                 const summary = formatHistoryFileSummary(entry.fileNames);
@@ -355,7 +422,8 @@ export default function App() {
                   </li>
                 );
               })}
-            </ul>
+              </ul>
+            </>
           )}
         </section>
       </main>

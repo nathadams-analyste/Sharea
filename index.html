@@ -3,24 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Sharea — Transfert de fichiers sans compression</title>
+    <title>Sharea — Transfert de fichiers rapide et chiffré sans compression</title>
     <meta
       name="description"
-      content="Transfert direct sans aucune compression de photos et vidéos originales (.HEIC, .MOV, .RAW, .MP4) entre iPhone, Android et PC."
+      content="Sharea permet d'envoyer des photos, vidéos et fichiers lourds en qualité originale (0 % compression) en direct P2P ou par lien sécurisé chiffré AES-256."
     />
-    <meta property="og:title" content="Sharea — Transfert de fichiers sans compression" />
+    <link rel="canonical" href="https://sharea.pages.dev/" />
+    <meta property="og:title" content="Sharea — Transfert de fichiers rapide et chiffré sans compression" />
     <meta
       property="og:description"
-      content="Envoyez vos photos et vidéos originales en qualité binaire brute entre iPhone, Android et PC."
+      content="Sharea permet d'envoyer des photos, vidéos et fichiers lourds en qualité originale (0 % compression) en direct P2P ou par lien sécurisé chiffré AES-256."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sharea.pages.dev/" />
+    <meta property="og:site_name" content="Sharea" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#07090B" />
+    <meta name="theme-color" content="#10b981" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Sharea" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,6 +32,13 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__deferredInstallPrompt = e;
+        window.dispatchEvent(new Event('pwa-install-ready'));
+      });
+    </script>
     <script>
       (function () {
         try {

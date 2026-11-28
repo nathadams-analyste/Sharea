@@ -127,6 +127,61 @@ export function formatTransferHistoryDate(timestampIso: string): string {
   }
 }
 
+export interface DailyVolumePoint {
+  dateKey: string;
+  label: string;
+  totalBytes: number;
+  transferCount: number;
+}
+
+export function aggregateDailyTransferVolume(
+  entries: readonly TransferHistoryEntry[],
+  maxDays = 7
+): DailyVolumePoint[] {
+  if (entries.length === 0 || maxDays <= 0) return [];
+
+  const buckets = new Map<string, { timestampMs: number; totalBytes: number; transferCount: number }>();
+
+  for (const entry of entries) {
+    const date = new Date(entry.timestampIso);
+    if (Number.isNaN(date.getTime())) continue;
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${year}-${month}-${day}`;
+
+    const existing = buckets.get(dateKey);
+    const bytes = Number.isFinite(entry.totalBytes) && entry.totalBytes > 0 ? entry.totalBytes : 0;
+    if (existing) {
+      existing.totalBytes += bytes;
+      existing.transferCount += 1;
+    } else {
+      buckets.set(dateKey, {
+        timestampMs: new Date(year, date.getMonth(), date.getDate()).getTime(),
+        totalBytes: bytes,
+        transferCount: 1,
+      });
+    }
+  }
+
+  const sorted = Array.from(buckets.entries())
+    .sort(([, a], [, b]) => a.timestampMs - b.timestampMs)
+    .slice(-maxDays);
+
+  const formatter = new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: 'short',
+  });
+
+  return sorted.map(([dateKey, data]) => ({
+    dateKey,
+    label: formatter.format(new Date(data.timestampMs)),
+    totalBytes: data.totalBytes,
+    transferCount: data.transferCount,
+  }));
+}
+
 function notifyTransferHistoryUpdated(): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(TRANSFER_HISTORY_EVENT));

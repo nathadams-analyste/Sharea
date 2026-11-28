@@ -143,7 +143,11 @@ function getFileIcon(mimeType: string, ext: string) {
   return <FileIcon className="h-4 w-4 text-slate-400 dark:text-zinc-400" aria-hidden="true" />;
 }
 
-export const SendPanel: React.FC = () => {
+export interface SendPanelProps {
+  incomingConvertedFile?: { file: File; token: number } | null;
+}
+
+export const SendPanel: React.FC<SendPanelProps> = ({ incomingConvertedFile }) => {
   const localOs = useMemo<DeviceOS>(
     () => (typeof navigator !== 'undefined' ? detectDeviceOS(navigator.userAgent) : 'linux'),
     []
@@ -273,6 +277,14 @@ export const SendPanel: React.FC = () => {
     },
     [mode, queuedFiles]
   );
+
+  const lastInjectedTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!incomingConvertedFile) return;
+    if (lastInjectedTokenRef.current === incomingConvertedFile.token) return;
+    lastInjectedTokenRef.current = incomingConvertedFile.token;
+    addIncomingFiles([incomingConvertedFile.file]);
+  }, [incomingConvertedFile, addIncomingFiles]);
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {

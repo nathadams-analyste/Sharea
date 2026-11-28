@@ -2,27 +2,21 @@
   "id": "/",
   "name": "Sharea",
   "short_name": "Sharea",
-  "description": "Transfert direct sans compression de photos et vidéos originales entre iPhone, Android et PC.",
-  "theme_color": "#07090B",
-  "background_color": "#07090B",
+  "description": "Sharea permet d'envoyer des photos, vidéos et fichiers lourds en qualité originale (0 % compression) en direct P2P ou par lien sécurisé chiffré AES-256.",
+  "theme_color": "#10b981",
+  "background_color": "#0f172a",
   "display": "standalone",
   "start_url": "/",
   "scope": "/",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/pwa-192x192.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-512x512.png",
+      "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"

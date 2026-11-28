@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_TRANSFER_HISTORY_ITEMS,
+  aggregateDailyTransferVolume,
   formatHistoryFileSummary,
   formatTransferHistoryDate,
   parseTransferHistory,
@@ -86,4 +87,48 @@ test('formatHistoryFileSummary and formatTransferHistoryDate render readable Fre
 
   const formatted = formatTransferHistoryDate('2026-11-27T09:42:00.000Z');
   assert.ok(formatted.includes('2026'));
+});
+
+test('aggregateDailyTransferVolume groups bytes per day chronologically and caps day count', () => {
+  assert.deepEqual(aggregateDailyTransferVolume([]), []);
+
+  const entries = [
+    {
+      id: '3',
+      timestampIso: '2026-11-28T14:00:00',
+      direction: 'sent' as const,
+      mode: 'p2p' as const,
+      fileNames: ['c.mov'],
+      totalBytes: 3000,
+    },
+    {
+      id: '1',
+      timestampIso: '2026-11-26T10:00:00',
+      direction: 'sent' as const,
+      mode: 'p2p' as const,
+      fileNames: ['a.png'],
+      totalBytes: 1000,
+    },
+    {
+      id: '2',
+      timestampIso: '2026-11-26T16:00:00',
+      direction: 'received' as const,
+      mode: 'cloud' as const,
+      fileNames: ['b.png'],
+      totalBytes: 2500,
+    },
+  ];
+
+  const grouped = aggregateDailyTransferVolume(entries, 7);
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0].dateKey, '2026-11-26');
+  assert.equal(grouped[0].totalBytes, 3500);
+  assert.equal(grouped[0].transferCount, 2);
+  assert.equal(grouped[1].dateKey, '2026-11-28');
+  assert.equal(grouped[1].totalBytes, 3000);
+  assert.equal(grouped[1].transferCount, 1);
+
+  const capped = aggregateDailyTransferVolume(entries, 1);
+  assert.equal(capped.length, 1);
+  assert.equal(capped[0].dateKey, '2026-11-28');
 });
