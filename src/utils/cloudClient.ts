@@ -236,7 +236,7 @@ export async function requestCloudUploadUrl(params: {
 export function uploadBlobWithProgress(
   uploadUrl: string,
   blob: Blob,
-  contentType: string,
+  _contentType: string,
   onProgress: (loadedBytes: number, totalBytes: number) => void,
   signal?: AbortSignal
 ): Promise<void> {
@@ -247,7 +247,6 @@ export function uploadBlobWithProgress(
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', uploadUrl, true);
-    xhr.setRequestHeader('Content-Type', contentType || 'application/octet-stream');
 
     const handleAbort = () => {
       xhr.abort();

@@ -6,6 +6,7 @@ import {
   computeCloudPinCommitment,
   parseCloudShareParams,
   parseCloudUrlFromInput,
+  uploadBlobWithProgress,
 } from './cloudClient';
 import { generateEncryptionKey } from './crypto';
 import {
@@ -132,7 +133,8 @@ test('functions/api/cloud get-upload-url validates fileSize strictly, locks Cont
   assert.ok(verifiedPut instanceof PutObjectCommand);
   assert.equal(verifiedPut.input.Bucket, 'sharea-bucket');
   assert.equal(verifiedPut.input.Key, 'transfers/Ab12Cd34');
-  assert.equal(verifiedPut.input.ContentLength, MAX_CLOUD_UPLOAD_BYTES);
+  assert.equal(verifiedPut.input.ContentLength, undefined);
+  assert.equal(verifiedPut.input.ContentType, undefined);
 });
 
 test('functions/api/cloud get-download-url checks fileId regex, HeadObject, handles 404, sanitizes filename, and signs 1h GetObjectCommand', async () => {
@@ -227,7 +229,7 @@ test('functions/api/cloud get-download-url checks fileId regex, HeadObject, hand
   assert.equal(okData.size, 4200000);
 });
 
-test('functions/api/cloud S3Client disables automatic CRC32 checksum query params on presigned PutObjectCommand', async () => {
+test('functions/api/cloud S3Client uses forcePathStyle and disables automatic CRC32/header constraints on presigned PutObjectCommand', async () => {
   const s3Client = defaultCreateS3Client({
     endpoint: MOCK_ENV.R2_ENDPOINT,
     accessKeyId: MOCK_ENV.R2_ACCESS_KEY_ID,
@@ -235,11 +237,13 @@ test('functions/api/cloud S3Client disables automatic CRC32 checksum query param
     bucketName: MOCK_ENV.R2_BUCKET_NAME,
   }) as unknown as {
     config: {
+      forcePathStyle?: boolean;
       requestChecksumCalculation?: () => Promise<string>;
       responseChecksumValidation?: () => Promise<string>;
     };
   };
 
+  assert.equal(s3Client.config.forcePathStyle, true);
   assert.equal(await s3Client.config.requestChecksumCalculation?.(), 'WHEN_REQUIRED');
   assert.equal(await s3Client.config.responseChecksumValidation?.(), 'WHEN_REQUIRED');
 
@@ -262,7 +266,59 @@ test('functions/api/cloud S3Client disables automatic CRC32 checksum query param
   assert.equal(data.fileId, 'Zy98Xw76');
 
   const signedUrl = new URL(data.uploadUrl);
+  assert.equal(signedUrl.pathname, '/sharea-bucket/transfers/Zy98Xw76');
+  assert.equal(signedUrl.searchParams.get('X-Amz-SignedHeaders'), 'host');
   assert.equal(signedUrl.searchParams.has('x-amz-checksum-crc32'), false);
   assert.equal(signedUrl.searchParams.has('x-amz-sdk-checksum-algorithm'), false);
   assert.ok(signedUrl.searchParams.has('X-Amz-Signature'));
+});
+
+test('uploadBlobWithProgress sends XHR PUT without calling setRequestHeader', async () => {
+  const originalXHR = (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest;
+  const headerCalls: Array<[string, string]> = [];
+  let openedMethod = '';
+  let openedUrl = '';
+  let sentBody: unknown = null;
+
+  class MockXMLHttpRequest {
+    status = 200;
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = {
+      onprogress: null,
+    };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+
+    open(method: string, url: string) {
+      openedMethod = method;
+      openedUrl = url;
+    }
+
+    setRequestHeader(name: string, value: string) {
+      headerCalls.push([name, value]);
+    }
+
+    send(body: unknown) {
+      sentBody = body;
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 10, total: 10 });
+      this.onload?.();
+    }
+  }
+
+  (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = MockXMLHttpRequest;
+  try {
+    const payload = new Blob([new Uint8Array([1, 2, 3])], { type: 'application/octet-stream' });
+    await uploadBlobWithProgress(
+      'https://account123.r2.cloudflarestorage.com/sharea-bucket/transfers/Zy98Xw76?X-Amz-Signature=ok',
+      payload,
+      'application/octet-stream',
+      () => {}
+    );
+    assert.equal(openedMethod, 'PUT');
+    assert.ok(openedUrl.includes('/sharea-bucket/transfers/Zy98Xw76'));
+    assert.equal(headerCalls.length, 0);
+    assert.equal(sentBody, payload);
+  } finally {
+    (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = originalXHR;
+  }
 });

@@ -153,6 +153,7 @@ export function defaultCreateS3Client(config: R2Config): S3LikeClient {
   return new S3Client({
     region: 'auto',
     endpoint: config.endpoint,
+    forcePathStyle: true,
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
     credentials: {
@@ -243,14 +244,11 @@ export async function handleCloudPost(
 
     const fileId = generateId(8);
     const objectKey = toR2ObjectKey(fileId);
-    const contentType = sanitizeContentType(body.contentType);
 
     try {
       const command = new PutObjectCommand({
         Bucket: config.bucketName,
         Key: objectKey,
-        ContentLength: fileSize,
-        ContentType: contentType,
       });
 
       const uploadUrl = await signUrl(s3, command, {
