@@ -22,6 +22,7 @@ import {
   formatTransferHistoryDate,
   readTransferHistory,
 } from './utils/transferHistory';
+import { consumePendingShareTarget, hasSharedQueryParam } from './utils/shareTarget';
 import { extractCodeFromInput, formatBytes } from './utils/transferRules';
 
 type AppTab = 'send' | 'receive' | 'convert';
@@ -70,6 +71,11 @@ export default function App() {
     file: File;
     token: number;
   } | null>(null);
+  const [sharedTransferPayload, setSharedTransferPayload] = useState<{
+    files: File[];
+    text: string;
+    token: number;
+  } | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [transferHistory, setTransferHistory] = useState<TransferHistoryEntry[]>(() =>
@@ -102,6 +108,35 @@ export default function App() {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener(TRANSFER_HISTORY_EVENT, syncHistory);
       window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const hadSharedParam = hasSharedQueryParam(window.location.search);
+
+    const recoverSharedPayload = async () => {
+      const payload = await consumePendingShareTarget();
+      if (cancelled) return;
+
+      if (payload && (payload.files.length > 0 || payload.text.length > 0)) {
+        setSharedTransferPayload({
+          files: payload.files,
+          text: payload.text,
+          token: Date.now(),
+        });
+        setActiveTab('send');
+      }
+
+      if (hadSharedParam) {
+        window.history.replaceState({}, '', '/');
+      }
+    };
+
+    void recoverSharedPayload();
+
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -289,7 +324,10 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
           >
-            <SendPanel incomingConvertedFile={convertedTransferPayload} />
+            <SendPanel
+              incomingConvertedFile={convertedTransferPayload}
+              incomingSharePayload={sharedTransferPayload}
+            />
           </motion.div>
         ) : activeTab === 'receive' ? (
           <motion.div

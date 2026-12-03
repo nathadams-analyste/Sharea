@@ -145,9 +145,13 @@ function getFileIcon(mimeType: string, ext: string) {
 
 export interface SendPanelProps {
   incomingConvertedFile?: { file: File; token: number } | null;
+  incomingSharePayload?: { files: File[]; text: string; token: number } | null;
 }
 
-export const SendPanel: React.FC<SendPanelProps> = ({ incomingConvertedFile }) => {
+export const SendPanel: React.FC<SendPanelProps> = ({
+  incomingConvertedFile,
+  incomingSharePayload,
+}) => {
   const localOs = useMemo<DeviceOS>(
     () => (typeof navigator !== 'undefined' ? detectDeviceOS(navigator.userAgent) : 'linux'),
     []
@@ -285,6 +289,21 @@ export const SendPanel: React.FC<SendPanelProps> = ({ incomingConvertedFile }) =
     lastInjectedTokenRef.current = incomingConvertedFile.token;
     addIncomingFiles([incomingConvertedFile.file]);
   }, [incomingConvertedFile, addIncomingFiles]);
+
+  const lastInjectedShareTokenRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!incomingSharePayload) return;
+    if (lastInjectedShareTokenRef.current === incomingSharePayload.token) return;
+    lastInjectedShareTokenRef.current = incomingSharePayload.token;
+
+    if (incomingSharePayload.files.length > 0) {
+      addIncomingFiles(incomingSharePayload.files);
+    } else if (incomingSharePayload.text.trim().length > 0) {
+      setErrorBanner(null);
+      setPayloadKind('text');
+      setQuickText(incomingSharePayload.text);
+    }
+  }, [incomingSharePayload, addIncomingFiles]);
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
