@@ -140,7 +140,7 @@ function getFileIcon(mimeType: string, ext: string) {
   ) {
     return <ImageIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />;
   }
-  return <FileIcon className="h-4 w-4 text-slate-400 dark:text-zinc-400" aria-hidden="true" />;
+  return <FileIcon className="h-4 w-4 text-slate-700 dark:text-zinc-400" aria-hidden="true" />;
 }
 
 export interface SendPanelProps {
@@ -1047,10 +1047,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           whileHover={isTransferActive ? undefined : { y: -2 }}
           whileTap={isTransferActive ? undefined : { scale: 0.985 }}
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className={`relative overflow-hidden flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:opacity-50 dark:backdrop-blur-xl sm:p-4 ${
+          className={`relative overflow-hidden flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:backdrop-blur-xl sm:p-4 ${
             mode === 'p2p'
-              ? 'border-emerald-500 bg-white shadow-sm ring-1 ring-emerald-500/20 dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:ring-0 dark:shadow-[0_0_25px_rgba(16,185,129,0.12)]'
-              : 'border-slate-200 bg-white shadow-sm hover:border-emerald-500/45 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-emerald-500/30'
+              ? 'border-emerald-600 bg-white shadow-sm ring-1 ring-emerald-600/20 dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:ring-0 dark:shadow-[0_0_25px_rgba(16,185,129,0.12)]'
+              : 'border-slate-300 bg-white shadow-sm hover:border-emerald-600/50 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-emerald-500/30'
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
@@ -1063,8 +1063,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               transition={{ duration: 2.2, repeat: mode === 'p2p' ? Infinity : 0, ease: 'easeInOut' }}
               className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                 mode === 'p2p'
-                  ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-slate-100 text-slate-500 dark:bg-white/[0.05] dark:text-zinc-400'
+                  ? 'bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                  : 'bg-slate-100 text-slate-700 dark:bg-white/[0.05] dark:text-zinc-400'
               }`}
             >
               <Wifi className="h-4 w-4" aria-hidden="true" />
@@ -1072,8 +1072,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
             <span
               className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
                 mode === 'p2p'
-                  ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-white/[0.06] dark:text-zinc-400'
+                  ? 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'bg-slate-100 text-slate-700 dark:bg-white/[0.06] dark:text-zinc-400'
               }`}
             >
               5 Go
@@ -1092,10 +1092,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           whileHover={isTransferActive ? undefined : { y: -2 }}
           whileTap={isTransferActive ? undefined : { scale: 0.985 }}
           transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-          className={`relative overflow-hidden flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:opacity-50 dark:backdrop-blur-xl sm:p-4 ${
+          className={`relative overflow-hidden flex min-h-[72px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:backdrop-blur-xl sm:p-4 ${
             mode === 'cloud'
-              ? 'border-emerald-500 bg-white shadow-sm ring-1 ring-emerald-500/20 dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:ring-0 dark:shadow-[0_0_25px_rgba(16,185,129,0.12)]'
-              : 'border-slate-200 bg-white shadow-sm hover:border-emerald-500/45 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-emerald-500/30'
+              ? 'border-emerald-600 bg-white shadow-sm ring-1 ring-emerald-600/20 dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:ring-0 dark:shadow-[0_0_25px_rgba(16,185,129,0.12)]'
+              : 'border-slate-300 bg-white shadow-sm hover:border-emerald-600/50 dark:border-white/10 dark:bg-zinc-900/60 dark:hover:border-emerald-500/30'
           }`}
         >
           <div className="flex w-full items-center justify-between gap-2">
@@ -1108,8 +1108,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               transition={{ duration: 2.2, repeat: mode === 'cloud' ? Infinity : 0, ease: 'easeInOut' }}
               className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                 mode === 'cloud'
-                  ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                  : 'bg-slate-100 text-slate-500 dark:bg-white/[0.05] dark:text-zinc-400'
+                  ? 'bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                  : 'bg-slate-100 text-slate-700 dark:bg-white/[0.05] dark:text-zinc-400'
               }`}
             >
               <Cloud className="h-4 w-4" aria-hidden="true" />
@@ -1117,8 +1117,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
             <span
               className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${
                 mode === 'cloud'
-                  ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-white/[0.06] dark:text-zinc-400'
+                  ? 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'bg-slate-100 text-slate-700 dark:bg-white/[0.06] dark:text-zinc-400'
               }`}
             >
               2 Go
@@ -1166,7 +1166,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
       {!isTransferActive && (
         <section
           aria-label="Zone de préparation du transfert"
-          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-5"
+          className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-5"
         >
           <input
             ref={fileInputRef}
@@ -1205,16 +1205,16 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                       addIncomingFiles(e.dataTransfer.files);
                     }
                   }}
-                  className={`relative overflow-hidden flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                  className={`relative overflow-hidden flex w-full flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     isDragging
-                      ? 'border-emerald-500 bg-emerald-500/8 scale-[0.995] dark:border-emerald-400 dark:bg-emerald-500/10'
-                      : 'border-slate-300 bg-slate-50/70 hover:border-emerald-500/60 hover:bg-emerald-500/[0.04] dark:border-zinc-700 dark:bg-[#07090B]/40 dark:hover:border-emerald-500/60 dark:hover:bg-emerald-500/[0.04]'
+                      ? 'border-emerald-600 bg-emerald-600/10 scale-[0.995] dark:border-emerald-400 dark:bg-emerald-500/10'
+                      : 'border-slate-300 bg-slate-100/80 hover:border-emerald-600/70 hover:bg-emerald-600/[0.04] dark:border-zinc-700 dark:bg-[#07090B]/40 dark:hover:border-emerald-500/60 dark:hover:bg-emerald-500/[0.04]'
                   }`}
                 >
                   <motion.span
                     animate={dropActive ? { scale: 1.08 } : { scale: 1 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                    className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
+                    className="flex h-12 w-12 items-center justify-center rounded-full border border-emerald-600/35 bg-emerald-600/12 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400"
                   >
                     <Upload className="h-5 w-5" aria-hidden="true" />
                   </motion.span>
@@ -1227,7 +1227,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     {SUPPORTED_FORMATS.map((fmt) => (
                       <span
                         key={fmt}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400"
+                        className="rounded-md border border-slate-300 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-400"
                       >
                         {fmt}
                       </span>
@@ -1243,38 +1243,38 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                       setErrorBanner(null);
                       setPayloadKind('text');
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 px-2 text-xs text-slate-500 underline-offset-4 transition-colors hover:text-emerald-600 hover:underline dark:text-zinc-400 dark:hover:text-emerald-400"
+                    className="inline-flex min-h-[36px] items-center gap-1.5 px-2 text-xs font-medium text-slate-700 underline-offset-4 transition-colors hover:text-emerald-600 hover:underline dark:text-zinc-400 dark:hover:text-emerald-400"
                   >
-                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    <FileText className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <span>Ou envoyer un texte / lien rapide</span>
                   </button>
                 </div>
 
                 {/* File Queue + Emerald Gauge + ZIP Option */}
                 {queuedFiles.length > 0 && (
-                  <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                  <div className="mt-4 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="font-medium text-slate-600 dark:text-zinc-300 tabular-nums">
+                      <span className="font-medium text-slate-700 dark:text-zinc-300 tabular-nums">
                         {queuedFiles.length} {queuedFiles.length > 1 ? 'fichiers' : 'fichier'}
                       </span>
-                      <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         {formatBytes(totalBytes)} / {getModeLimitLabel(mode)}
                       </span>
                     </div>
 
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
                       <div
                         className={`h-full rounded-full transition-all duration-200 ${
                           showMobileWarning
                             ? 'bg-amber-400'
-                            : 'bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400'
+                            : 'bg-gradient-to-r from-emerald-600 to-emerald-500 dark:from-emerald-500 dark:to-emerald-400'
                         }`}
                         style={{ width: `${Math.max(usagePercent, 2)}%` }}
                       />
                     </div>
 
                     <ul
-                      className="mt-3 divide-y divide-slate-100 dark:divide-white/[0.06]"
+                      className="mt-3 divide-y divide-slate-200 dark:divide-white/[0.06]"
                       aria-label="Liste des fichiers à envoyer"
                     >
                       {queuedFiles.map((item) => {
@@ -1282,15 +1282,15 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                         return (
                           <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
                             <div className="flex min-w-0 items-center gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.08] dark:bg-[#07090B]">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 dark:border-white/[0.08] dark:bg-[#07090B]">
                                 {getFileIcon(item.file.type, ext)}
                               </div>
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-slate-900 dark:text-zinc-100">
                                   {item.file.name}
                                 </p>
-                                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-zinc-300">
+                                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-400">
+                                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800 dark:bg-white/[0.06] dark:text-zinc-300">
                                     {ext}
                                   </span>
                                   <span aria-hidden="true">·</span>
@@ -1303,7 +1303,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                               type="button"
                               onClick={() => handleRemoveFile(item.id)}
                               aria-label={`Supprimer ${item.file.name}`}
-                              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-500/15 dark:hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-500/15 dark:hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1313,10 +1313,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     </ul>
 
                     {queuedFiles.length > 1 && (
-                      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-[#07090B]/60">
+                      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-[#07090B]/60">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Archive className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                          <span className="text-xs font-medium text-slate-700 dark:text-zinc-200 truncate">
+                          <span className="text-xs font-medium text-slate-800 dark:text-zinc-200 truncate">
                             Téléchargement groupé .ZIP - 0% compression
                           </span>
                         </div>
@@ -1355,7 +1355,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 className="space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="quick-text-input" className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+                  <label htmlFor="quick-text-input" className="text-xs font-semibold text-slate-900 dark:text-zinc-200">
                     Texte ou lien rapide (P2P direct)
                   </label>
                   <button
@@ -1364,7 +1364,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                       setErrorBanner(null);
                       setPayloadKind('files');
                     }}
-                    className="inline-flex min-h-[36px] items-center gap-1 text-xs text-slate-500 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
+                    className="inline-flex min-h-[36px] items-center gap-1 text-xs font-medium text-slate-700 hover:text-emerald-600 dark:text-zinc-400 dark:hover:text-emerald-400"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Revenir aux fichiers</span>
@@ -1380,14 +1380,14 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     setQuickText(e.target.value);
                   }}
                   placeholder="Collez un lien, un mot de passe Wi-Fi ou une note à transférer instantanément..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-[#07090B]/70 dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-emerald-500/60"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-100 p-3.5 text-sm text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-white/10 dark:bg-[#07090B]/70 dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-emerald-500/60"
                 />
               </motion.div>
             )}
           </AnimatePresence>
 
           {/* Options Row: Expandable Lock PIN + Auto-destruction + Effacer GPS/EXIF */}
-          <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 dark:border-white/[0.06]">
+          <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-3.5 dark:border-white/[0.06]">
             <div className="flex flex-wrap items-center gap-2">
               {/* Compact Expandable Lock Button */}
               <div
@@ -1401,12 +1401,12 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                   onClick={handleActivateOrTogglePin}
                   aria-expanded={isPinExpanded}
                   aria-label={pinEnabled ? 'Désactiver le code PIN' : 'Ajouter un code PIN'}
-                  className={`group inline-flex h-10 items-center overflow-hidden rounded-xl border transition-[max-width,padding,background-color,border-color,color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 ${
+                  className={`group inline-flex h-10 items-center overflow-hidden rounded-xl border transition-[max-width,padding,background-color,border-color,color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                     isPinExpanded ? 'max-w-[200px] px-3 gap-2' : 'max-w-[40px] px-2.5 gap-0'
                   } ${
                     pinEnabled
-                      ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-emerald-500/45 hover:text-emerald-700 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300'
+                      ? 'border-emerald-600/50 bg-emerald-600/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-emerald-600/50 hover:text-emerald-700 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300'
                   }`}
                 >
                   <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1440,13 +1440,13 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                         }}
                         data-testid="sender-pin-code"
                         aria-label="Code PIN à 4 chiffres"
-                        className="h-10 w-16 rounded-xl border border-emerald-500/40 bg-slate-50 px-1.5 text-center font-mono text-sm font-semibold tracking-widest text-emerald-700 tabular-nums focus:border-emerald-500 focus:outline-none dark:border-emerald-500/35 dark:bg-[#07090B] dark:text-emerald-300"
+                        className="h-10 w-16 rounded-xl border border-emerald-600/50 bg-slate-100 px-1.5 text-center font-mono text-sm font-semibold tracking-widest text-emerald-700 tabular-nums focus:border-emerald-600 focus:outline-none dark:border-emerald-500/35 dark:bg-[#07090B] dark:text-emerald-300"
                       />
                       <button
                         type="button"
                         onClick={() => setPinCode(generatePinCode())}
                         aria-label="Régénérer le code PIN"
-                        className="flex h-10 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-emerald-500/45 hover:text-emerald-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-white"
+                        className="flex h-10 w-9 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors hover:border-emerald-600/50 hover:text-emerald-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-white"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1464,13 +1464,13 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 onClick={() => setSelfDestruct((prev) => !prev)}
                 className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                   selfDestruct
-                    ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-500/40 hover:text-slate-900 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    ? 'border-emerald-600/50 bg-emerald-600/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-emerald-600/50 hover:text-slate-900 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:text-zinc-200'
                 }`}
               >
                 <Flame
                   className={`h-3.5 w-3.5 ${
-                    selfDestruct ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-500'
+                    selfDestruct ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-zinc-500'
                   }`}
                   aria-hidden="true"
                 />
@@ -1487,13 +1487,13 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                   onClick={() => setStripExif((prev) => !prev)}
                   className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors whitespace-nowrap ${
                     stripExif
-                      ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-500/40 hover:text-slate-900 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:text-zinc-200'
+                      ? 'border-emerald-600/50 bg-emerald-600/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-emerald-600/50 hover:text-slate-900 dark:border-white/10 dark:bg-[#07090B]/60 dark:text-zinc-400 dark:hover:text-zinc-200'
                   }`}
                 >
                   <ShieldOff
                     className={`h-3.5 w-3.5 ${
-                      stripExif ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-500'
+                      stripExif ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-zinc-500'
                     }`}
                     aria-hidden="true"
                   />
@@ -1505,7 +1505,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
             {stripExif && (
               <div
                 data-testid="exif-stripped-badge"
-                className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                className="flex items-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:text-emerald-300"
               >
                 <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>
@@ -1546,7 +1546,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
-          className="rounded-2xl border border-emerald-500/50 bg-white p-5 shadow-sm dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
+          className="rounded-2xl border border-emerald-600/60 bg-white p-5 shadow-sm dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Transfert Direct P2P</h2>
@@ -1555,10 +1555,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 p2pStatus === 'error'
                   ? 'text-red-600 dark:text-red-400'
                   : p2pStatus === 'destroyed'
-                    ? 'text-amber-600 dark:text-amber-300'
+                    ? 'text-amber-700 dark:text-amber-300'
                     : p2pStatus === 'completed' || p2pStatus === 'sending' || p2pStatus === 'connected'
                       ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-slate-600 dark:text-zinc-300'
+                      : 'text-slate-700 dark:text-zinc-300'
               }`}
             >
               {p2pStatus === 'waiting' && 'En attente du destinataire...'}
@@ -1571,14 +1571,14 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           </div>
 
           {p2pStatus === 'destroyed' ? (
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-center dark:border-white/[0.08]">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+            <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 text-center dark:border-white/[0.08]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-600/40 bg-emerald-600/12 text-emerald-600 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-400">
                 <Flame className="h-5 w-5" aria-hidden="true" />
               </div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 Transfert détruit après réception
               </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
+              <p className="text-xs text-slate-700 dark:text-zinc-400">
                 Le code d'accès a expiré et la connexion WebRTC a été fermée immédiatement.
               </p>
             </div>
@@ -1586,7 +1586,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
             <>
               <div
                 data-testid="e2ee-security-badge"
-                className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
+                className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
@@ -1611,8 +1611,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 </div>
               )}
 
-              <div className="mt-5 flex flex-col items-center border-t border-slate-100 pt-5 dark:border-white/[0.08]">
-                <div className="rounded-2xl bg-white p-3.5 ring-2 ring-emerald-500/45 shadow-md shadow-emerald-500/15">
+              <div className="mt-5 flex flex-col items-center border-t border-slate-200 pt-5 dark:border-white/[0.08]">
+                <div className="rounded-2xl bg-white p-3.5 ring-2 ring-emerald-600/50 shadow-md shadow-emerald-600/15 dark:ring-emerald-500/45 dark:shadow-emerald-500/15">
                   <QRCodeSVG
                     value={shareUrl}
                     size={184}
@@ -1624,7 +1624,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   {pinEnabled && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>PIN :</span>
                       <span className="font-mono font-semibold tracking-widest text-slate-900 dark:text-white">
@@ -1633,22 +1633,22 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     </span>
                   )}
                   {selfDestruct && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Auto-destruction</span>
                     </span>
                   )}
                   {activeExifStripped && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Données GPS supprimées • Résolution 100% intacte</span>
                     </span>
                   )}
                 </div>
 
-                <div className="mt-5 flex w-full items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                <div className="mt-5 flex w-full items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div>
-                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">Code à 6 caractères</div>
+                    <div className="text-[11px] font-medium text-slate-700 dark:text-zinc-400">Code à 6 caractères</div>
                     <div
                       data-testid="sender-peer-code"
                       className="font-mono text-2xl font-semibold tracking-widest text-slate-900 dark:text-white tabular-nums"
@@ -1670,7 +1670,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     readOnly
                     value={shareUrl}
                     aria-label="Lien direct de partage"
-                    className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono text-slate-700 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-300"
+                    className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-slate-100 px-3 text-xs font-mono text-slate-800 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-300"
                   />
                   <CopyAnimatedButton
                     copied={copiedTarget === 'link'}
@@ -1683,9 +1683,9 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               </div>
 
               {(p2pStatus === 'sending' || p2pStatus === 'completed') && (
-                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                <div className="mt-5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-medium text-slate-700 dark:text-zinc-200">
+                    <span className="truncate font-medium text-slate-800 dark:text-zinc-200">
                       {p2pStatus === 'completed'
                         ? payloadKind === 'text'
                           ? 'Texte transmis en P2P'
@@ -1697,14 +1697,14 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     </span>
                   </div>
 
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
                       style={{ width: `${p2pStatus === 'completed' ? 100 : p2pProgress.percent}%` }}
                     />
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                     <span>
                       {p2pStatus === 'completed'
                         ? `${formatBytes(effectiveTotal)} / ${formatBytes(effectiveTotal)}`
@@ -1714,12 +1714,12 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                   </div>
 
                   {p2pStatus === 'completed' && verifiedSha256 && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <span className="inline-flex items-center gap-1.5 font-semibold">
                         <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <span>Intégrité binaire vérifiée • 0 perte</span>
                       </span>
-                      <span className="font-mono text-[10px] text-emerald-700/80 dark:text-emerald-200/80">
+                      <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
                         SHA-256: {formatShortHash(verifiedSha256)}
                       </span>
                     </div>
@@ -1731,25 +1731,25 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               {proofingSummary.notificationLabel && (
                 <div
                   data-testid="sender-proofing-notification"
-                  className="mt-4 space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs"
+                  className="mt-4 space-y-2 rounded-xl border border-emerald-600/45 bg-emerald-600/10 p-3.5 text-xs dark:border-emerald-500/40"
                 >
                   <div className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
-                    <Heart className="h-4 w-4 fill-emerald-500 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <Heart className="h-4 w-4 fill-emerald-600 text-emerald-600 dark:fill-emerald-500 dark:text-emerald-400" aria-hidden="true" />
                     <span>{proofingSummary.notificationLabel}</span>
                   </div>
-                  <ul className="space-y-1 text-slate-700 dark:text-zinc-300">
+                  <ul className="space-y-1 text-slate-800 dark:text-zinc-300">
                     {proofingReviews
                       .filter((r) => r.approved || r.comment.trim().length > 0)
                       .map((r) => (
                         <li key={`${r.fileIndex}-${r.fileName}`} className="flex flex-wrap items-center gap-2">
                           <span className="font-medium text-slate-900 dark:text-white">{r.fileName}</span>
                           {r.approved && (
-                            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            <span className="rounded bg-emerald-600/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                               Approuvé
                             </span>
                           )}
                           {r.comment.trim() && (
-                            <span className="italic text-slate-600 dark:text-zinc-400">« {r.comment.trim()} »</span>
+                            <span className="italic text-slate-700 dark:text-zinc-400">« {r.comment.trim()} »</span>
                           )}
                         </li>
                       ))}
@@ -1762,7 +1762,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           <button
             type="button"
             onClick={handleResetTransfer}
-            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>
@@ -1780,7 +1780,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
-          className="rounded-2xl border border-emerald-500/50 bg-white p-5 shadow-sm dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
+          className="rounded-2xl border border-emerald-600/60 bg-white p-5 shadow-sm dark:border-emerald-500/50 dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Lien Cloud 24h</h2>
@@ -1799,7 +1799,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
           <div
             data-testid="e2ee-security-badge"
-            className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
+            className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
@@ -1816,22 +1816,22 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           )}
 
           {cloudStatus !== 'error' && (
-            <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate text-slate-600 dark:text-zinc-300">{cloudPhaseLabel}</span>
+                <span className="truncate text-slate-700 dark:text-zinc-300">{cloudPhaseLabel}</span>
                 <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                   {cloudStatus === 'ready' ? '100%' : `${cloudProgress.percent}%`}
                 </span>
               </div>
 
-              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
                   style={{ width: `${cloudStatus === 'ready' ? 100 : cloudProgress.percent}%` }}
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                 <span>
                   {cloudStatus === 'ready'
                     ? `${formatBytes(effectiveTotal)} / ${formatBytes(effectiveTotal)}`
@@ -1849,8 +1849,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           )}
 
           {cloudStatus === 'ready' && cloudRecord && (
-            <div className="mt-5 flex flex-col items-center border-t border-slate-100 pt-5 dark:border-white/[0.08]">
-              <div className="rounded-2xl bg-white p-3.5 ring-2 ring-emerald-500/45 shadow-md shadow-emerald-500/15">
+            <div className="mt-5 flex flex-col items-center border-t border-slate-200 pt-5 dark:border-white/[0.08]">
+              <div className="rounded-2xl bg-white p-3.5 ring-2 ring-emerald-600/50 shadow-md shadow-emerald-600/15 dark:ring-emerald-500/45 dark:shadow-emerald-500/15">
                 <QRCodeSVG
                   value={cloudRecord.url}
                   size={184}
@@ -1861,7 +1861,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>
                     {cloudBackendMode === 'r2'
@@ -1870,7 +1870,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                   </span>
                 </span>
                 {pinEnabled && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>PIN :</span>
                     <span className="font-mono font-semibold tracking-widest text-slate-900 dark:text-white">
@@ -1879,13 +1879,13 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                   </span>
                 )}
                 {selfDestruct && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Auto-destruction</span>
                   </span>
                 )}
                 {activeExifStripped && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                     <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Données GPS supprimées • Résolution 100% intacte</span>
                   </span>
@@ -1893,24 +1893,24 @@ export const SendPanel: React.FC<SendPanelProps> = ({
               </div>
 
               {verifiedSha256 && (
-                <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                <div className="mt-4 flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <span className="inline-flex items-center gap-1.5 font-semibold">
                     <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <span>Intégrité binaire vérifiée • 0 perte</span>
                   </span>
-                  <span className="font-mono text-[10px] text-emerald-700/80 dark:text-emerald-200/80">
+                  <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
                     SHA-256: {formatShortHash(verifiedSha256)}
                   </span>
                 </div>
               )}
 
-              <div className="mt-4 flex w-full items-center gap-2 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+              <div className="mt-4 flex w-full items-center gap-2 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                 <input
                   type="text"
                   readOnly
                   value={cloudRecord.url}
                   aria-label="Lien Cloud 24h généré"
-                  className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-mono text-slate-700 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-200"
+                  className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-slate-100 px-3 text-xs font-mono text-slate-800 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-200"
                 />
                 <CopyAnimatedButton
                   copied={copiedTarget === 'cloud'}
@@ -1925,7 +1925,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           <button
             type="button"
             onClick={handleResetTransfer}
-            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Nouveau transfert</span>

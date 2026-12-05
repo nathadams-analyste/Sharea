@@ -40,7 +40,7 @@ export const ShareaLogo = () => (
   <div className="flex items-center gap-2.5 select-none font-semibold text-xl tracking-tight">
     <LogoIcon className="w-8 h-8 shrink-0" />
     <span className="text-slate-900 dark:text-white">
-      Shar<span className="text-emerald-500 font-bold">ea</span>
+      Shar<span className="text-emerald-600 dark:text-emerald-500 font-bold">ea</span>
     </span>
   </div>
 );

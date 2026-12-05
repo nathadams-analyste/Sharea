@@ -99,16 +99,16 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-zinc-900/95 dark:backdrop-blur-xl sm:rounded-3xl sm:p-6"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-zinc-900/95 dark:backdrop-blur-xl sm:rounded-3xl sm:p-6"
           >
             <div
-              className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-zinc-700 sm:hidden"
+              className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-zinc-700 sm:hidden"
               aria-hidden="true"
             />
 
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-600/35 bg-emerald-600/12 dark:border-emerald-500/25 dark:bg-emerald-500/10">
                   <LogoIcon className="h-6 w-6" />
                 </span>
                 <div>
@@ -119,11 +119,11 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
                     >
                       Raphael Business Pro
                     </h2>
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full border border-emerald-600/40 bg-emerald-600/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                       Studio
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  <p className="text-xs text-slate-700 dark:text-zinc-400">
                     Créateur de Sharea
                   </p>
                 </div>
@@ -133,13 +133,13 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
                 type="button"
                 onClick={onClose}
                 aria-label="Fermer la fenêtre À propos"
-                className="flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                className="flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
-            <p className="mt-4 text-xs leading-relaxed text-slate-600 dark:text-zinc-300 sm:text-sm">
+            <p className="mt-4 text-xs leading-relaxed text-slate-700 dark:text-zinc-300 sm:text-sm">
               Solutions digitales sur-mesure, développement d&apos;applications et automatisation IA.
             </p>
 
@@ -149,16 +149,16 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
                 return (
                   <div
                     key={service.title}
-                    className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-white/[0.08] dark:bg-[#07090B]/60"
+                    className="flex items-start gap-3 rounded-2xl border border-slate-300 bg-slate-100/80 p-3 dark:border-white/[0.08] dark:bg-[#07090B]/60"
                   >
-                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-600/35 bg-emerald-600/12 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
                       <h3 className="text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
                         {service.title}
                       </h3>
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-400">
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-zinc-400">
                         {service.description}
                       </p>
                     </div>
@@ -168,10 +168,10 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
             </div>
 
             {/* Official Email Display + Copy & Direct Mailto Actions */}
-            <div className="mt-5 space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-white/10 dark:bg-[#07090B]/70">
+            <div className="mt-5 space-y-2.5 rounded-2xl border border-slate-300 bg-slate-100/80 p-3.5 dark:border-white/10 dark:bg-[#07090B]/70">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  <div className="text-[11px] font-medium text-slate-700 dark:text-zinc-400">
                     Contact direct
                   </div>
                   <a
@@ -200,7 +200,7 @@ export const AboutContactModal: React.FC<AboutContactModalProps> = ({ isOpen, on
               </a>
             </div>
 
-            <p className="mt-4 text-center text-[11px] text-slate-400 dark:text-zinc-500">
+            <p className="mt-4 text-center text-[11px] text-slate-700 dark:text-zinc-500">
               © 2026 Raphael Business Pro — Tous droits réservés.
             </p>
           </motion.div>

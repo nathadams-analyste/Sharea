@@ -891,18 +891,18 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
-          className="space-y-4 rounded-2xl border border-emerald-500/45 bg-white p-5 shadow-sm dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
+          className="space-y-4 rounded-2xl border border-emerald-600/60 bg-white p-5 shadow-sm dark:border-emerald-500/45 dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
                 <Cloud className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   Réception Cloud 24h
                 </h2>
-                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                <p className="truncate font-mono text-[11px] text-slate-700 dark:text-zinc-400">
                   ID : {activeCloudLink.fileId}
                 </p>
               </div>
@@ -926,24 +926,24 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
           <div
             data-testid="e2ee-security-badge"
-            className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
+            className="flex items-center justify-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
           </div>
 
           {/* File details summary */}
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-white/[0.08] dark:bg-[#07090B]/60">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-slate-100/80 p-3.5 dark:border-white/[0.08] dark:bg-[#07090B]/60">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-zinc-900">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white dark:border-white/[0.08] dark:bg-zinc-900">
                 <FileIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {activeCloudLink.fileName}
                 </p>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-                  <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-zinc-300">
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-zinc-400">
+                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800 dark:bg-white/[0.06] dark:text-zinc-300">
                     {getFileExtension(activeCloudLink.fileName)}
                   </span>
                   {cloudTotalBytes > 0 && (
@@ -955,7 +955,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                   {activeCloudLink.encryptionKey && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="text-emerald-700 dark:text-emerald-400">Clé #key détectée</span>
+                      <span className="font-medium text-emerald-700 dark:text-emerald-400">Clé #key détectée</span>
                     </>
                   )}
                 </div>
@@ -966,13 +966,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           {(activeCloudLink.selfDestruct || activeCloudLink.exifStripped) && (
             <div className="flex flex-wrap gap-2">
               {activeCloudLink.selfDestruct && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Transfert éphémère</span>
                 </span>
               )}
               {activeCloudLink.exifStripped && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Données GPS supprimées • Résolution 100% intacte</span>
                 </span>
@@ -984,7 +984,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           {!cloudPinUnlocked && (
             <form
               onSubmit={(e) => void handleCloudPinSubmit(e)}
-              className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]"
+              className="space-y-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]"
             >
               <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                 <Lock className="h-4 w-4" aria-hidden="true" />
@@ -1003,7 +1003,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                   }}
                   placeholder="0000"
                   aria-label="Code PIN Cloud à 4 chiffres"
-                  className="min-h-[48px] w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 text-center font-mono text-xl font-semibold tracking-widest text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:focus:border-emerald-500/60"
+                  className="min-h-[48px] w-full flex-1 rounded-xl border border-slate-300 bg-slate-100 px-4 text-center font-mono text-xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
                 />
                 <button
                   type="submit"
@@ -1023,9 +1023,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
           {/* Download Progress & Actions */}
           {cloudPinUnlocked && (cloudStatus === 'downloading' || cloudStatus === 'decrypting') && (
-            <div className="border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+            <div className="border-t border-slate-200 pt-4 dark:border-white/[0.08]">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-600 dark:text-zinc-300">
+                <span className="text-slate-700 dark:text-zinc-300">
                   {cloudStatus === 'decrypting'
                     ? 'Déchiffrement AES-256 local...'
                     : 'Téléchargement depuis Cloudflare R2...'}
@@ -1035,16 +1035,16 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 </span>
               </div>
 
-              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
                   style={{
                     width: `${cloudStatus === 'decrypting' ? 100 : cloudDownloadProgress.percent}%`,
                   }}
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                 <span>
                   {cloudTotalBytes > 0
                     ? `${cloudDownloadProgress.formattedTransferred} / ${cloudDownloadProgress.formattedTotal}`
@@ -1068,7 +1068,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           {cloudStatus === 'simulation-info' && (
             <div
               role="status"
-              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-900 dark:text-emerald-200"
+              className="rounded-xl border border-emerald-600/35 bg-emerald-600/10 p-3.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
             >
               Mode simulation locale détecté (variables R2 absentes dans cet aperçu). Déployez sur Cloudflare Pages avec vos identifiants R2 pour récupérer ce fichier à distance, ou testez un envoi Cloud depuis l&apos;onglet Envoyer dans cette même session.
             </div>
@@ -1086,8 +1086,8 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           )}
 
           {cloudStatus === 'completed' && cloudReadyFile && (
-            <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+            <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <span className="inline-flex items-center gap-1.5 font-semibold">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                   <span>
@@ -1096,7 +1096,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                       : 'Fichier déchiffré'}
                   </span>
                 </span>
-                <span className="font-mono text-[10px] text-emerald-700/80 dark:text-emerald-200/80">
+                <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
                   SHA-256: {formatShortHash(cloudReadyFile.sha256)}
                 </span>
               </div>
@@ -1111,7 +1111,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               </a>
 
               {cloudBackendMode && (
-                <p className="text-center text-[11px] text-slate-400 dark:text-zinc-500">
+                <p className="text-center text-[11px] text-slate-700 dark:text-zinc-500">
                   {cloudBackendMode === 'r2'
                     ? 'Source : Cloudflare R2 (URL signée S3 1h)'
                     : 'Source : Simulation locale (aperçu)'}
@@ -1123,7 +1123,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+            className="flex w-full min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Autre transfert</span>
@@ -1133,10 +1133,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
       {/* Code Entry & QR Scanner Card */}
       {!activeCloudLink && (
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-6">
+      <section className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="peer-code-input" className="block text-xs font-medium text-slate-600 dark:text-zinc-400">
+            <label htmlFor="peer-code-input" className="block text-xs font-medium text-slate-700 dark:text-zinc-400">
               Code de transfert (6 caractères) ou lien Cloud
             </label>
             <input
@@ -1162,7 +1162,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 setCodeInput(extractCodeFromInput(rawVal));
               }}
               disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
-              className="mt-2 min-h-[56px] w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-center font-mono text-2xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
+              className="mt-2 min-h-[56px] w-full rounded-xl border border-slate-300 bg-slate-100 px-4 text-center font-mono text-2xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
             />
           </div>
 
@@ -1181,7 +1181,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               type="submit"
               whileTap={{ scale: 0.98 }}
               disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
-              className="group relative flex min-h-[50px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors duration-150 hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/25 dark:hover:bg-emerald-400"
+              className="group relative flex min-h-[50px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors duration-150 hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/25 dark:hover:bg-emerald-400"
             >
               <span
                 aria-hidden="true"
@@ -1197,7 +1197,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               whileHover={{ y: -1 }}
               onClick={() => setIsScannerOpen(true)}
               disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
-              className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-5 text-sm font-semibold text-slate-800 transition-colors hover:border-emerald-500/50 hover:bg-slate-200/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.07]"
+              className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition-colors hover:border-emerald-600/60 hover:bg-slate-200/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.07]"
             >
               <QrCode className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span>Scanner un QR Code</span>
@@ -1213,7 +1213,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           aria-live="polite"
-          className="rounded-2xl border border-emerald-500/45 bg-white p-5 shadow-sm dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
+          className="rounded-2xl border border-emerald-600/60 bg-white p-5 shadow-sm dark:border-emerald-500/45 dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Réception P2P</h2>
@@ -1222,12 +1222,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 status === 'error'
                   ? 'text-red-600 dark:text-red-400'
                   : status === 'destroyed'
-                    ? 'text-amber-600 dark:text-amber-300'
+                    ? 'text-amber-700 dark:text-amber-300'
                     : status === 'completed' || status === 'receiving' || status === 'connected'
                       ? 'text-emerald-600 dark:text-emerald-400'
                       : status === 'pin-required'
-                        ? 'text-amber-600 dark:text-amber-300'
-                        : 'text-slate-600 dark:text-zinc-300'
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-slate-700 dark:text-zinc-300'
               }`}
             >
               {status === 'connecting' && 'Connexion en cours...'}
@@ -1241,14 +1241,14 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           </div>
 
           {status === 'destroyed' ? (
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-center dark:border-white/[0.08]">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+            <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 text-center dark:border-white/[0.08]">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald-600/40 bg-emerald-600/12 text-emerald-600 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-400">
                 <Flame className="h-5 w-5" aria-hidden="true" />
               </div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">
                 Transfert détruit après réception
               </p>
-              <p className="text-xs text-slate-500 dark:text-zinc-400">
+              <p className="text-xs text-slate-700 dark:text-zinc-400">
                 Le téléchargement a été confirmé et la session éphémère a expiré des deux côtés.
               </p>
             </div>
@@ -1256,7 +1256,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
             <>
               <div
                 data-testid="e2ee-security-badge"
-                className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
+                className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
@@ -1275,13 +1275,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               {(selfDestruct || exifStripped) && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {selfDestruct && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <Flame className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Transfert éphémère (auto-destruction)</span>
                     </span>
                   )}
                   {exifStripped && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Données GPS supprimées • Résolution 100% intacte</span>
                     </span>
@@ -1293,7 +1293,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               {status === 'pin-required' && (
                 <form
                   onSubmit={handlePinSubmit}
-                  className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]"
+                  className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]"
                 >
                   <div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                     <Lock className="h-4 w-4" aria-hidden="true" />
@@ -1312,7 +1312,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                       }}
                       placeholder="0000"
                       aria-label="Code PIN à 4 chiffres"
-                      className="min-h-[48px] w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 text-center font-mono text-xl font-semibold tracking-widest text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:focus:border-emerald-500/60"
+                      className="min-h-[48px] w-full flex-1 rounded-xl border border-slate-300 bg-slate-100 px-4 text-center font-mono text-xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
                     />
                     <button
                       type="submit"
@@ -1331,9 +1331,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               )}
 
               {status !== 'pin-required' && (
-                <div className="mt-4 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                <div className="mt-4 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-medium text-slate-700 dark:text-zinc-200">
+                    <span className="truncate font-medium text-slate-800 dark:text-zinc-200">
                       {status === 'completed'
                         ? payloadKind === 'text'
                           ? 'Note / lien reçu'
@@ -1345,14 +1345,14 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     </span>
                   </div>
 
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 dark:from-emerald-500 dark:to-emerald-400 transition-all duration-150"
                       style={{ width: `${status === 'completed' ? 100 : progress.percent}%` }}
                     />
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                     <span>
                       {totalBytes > 0
                         ? `${progress.formattedTransferred} / ${progress.formattedTotal}`
@@ -1368,7 +1368,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                   </div>
 
                   {status === 'completed' && verifiedSha256 && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-600/35 bg-emerald-600/10 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                       <span className="inline-flex items-center gap-1.5 font-semibold">
                         <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <span>
@@ -1377,7 +1377,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                             : 'Empreinte SHA-256 calculée'}
                         </span>
                       </span>
-                      <span className="font-mono text-[10px] text-emerald-700/80 dark:text-emerald-200/80">
+                      <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
                         SHA-256: {formatShortHash(verifiedSha256)}
                       </span>
                     </div>
@@ -1387,7 +1387,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
               {/* Received Quick Text / Link Card */}
               {receivedText !== null && (
-                <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                <div className="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       <FileText className="h-4 w-4" aria-hidden="true" />
@@ -1400,7 +1400,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                       variant="primary"
                     />
                   </div>
-                  <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-900 font-sans dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-100">
+                  <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-slate-300 bg-slate-100 p-3.5 text-sm text-slate-900 font-sans dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-100">
                     {receivedText}
                   </pre>
                 </div>
@@ -1408,7 +1408,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
               {/* Client Proofing ("Aperçu & Validation") & Downloads */}
               {receivedFiles.length > 0 && (
-                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-white/[0.08]">
+                <div className="mt-5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                       <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -1418,7 +1418,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     </span>
 
                     {zipArchiveUrl && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-300">
                         <Archive className="h-3 w-3" aria-hidden="true" />
                         <span>Archive .ZIP (0% compression)</span>
                       </span>
@@ -1445,7 +1445,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     className={`mt-4 ${
                       isMultiFileProofing
                         ? 'grid grid-cols-1 gap-3 sm:grid-cols-2'
-                        : 'divide-y divide-slate-100 dark:divide-white/[0.06]'
+                        : 'divide-y divide-slate-200 dark:divide-white/[0.06]'
                     }`}
                     aria-label="Fichiers reçus"
                   >
@@ -1464,13 +1464,13 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                         return (
                           <li key={file.id} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex min-w-0 items-center gap-3">
-                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 dark:border-white/[0.08] dark:bg-[#07090B]">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-slate-100 dark:border-white/[0.08] dark:bg-[#07090B]">
                                 <FileIcon className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                               </div>
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{file.name}</p>
-                                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-zinc-300">
+                                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-400">
+                                  <span className="rounded bg-slate-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800 dark:bg-white/[0.06] dark:text-zinc-300">
                                     {ext}
                                   </span>
                                   <span aria-hidden="true">·</span>
@@ -1497,12 +1497,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                           key={file.id}
                           className={`flex flex-col justify-between overflow-hidden rounded-2xl border p-3 transition-colors ${
                             review.approved
-                              ? 'border-emerald-500/60 bg-emerald-500/[0.04]'
-                              : 'border-slate-200 bg-slate-50/70 dark:border-white/[0.08] dark:bg-[#07090B]/50'
+                              ? 'border-emerald-600 bg-emerald-600/[0.06] dark:border-emerald-500/60 dark:bg-emerald-500/[0.04]'
+                              : 'border-slate-300 bg-slate-100/80 dark:border-white/[0.08] dark:bg-[#07090B]/50'
                           }`}
                         >
                           {/* Media Preview Thumbnail */}
-                          <div className="relative mb-2.5 flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 dark:border-white/[0.06] dark:bg-zinc-950">
+                          <div className="relative mb-2.5 flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-slate-200/70 dark:border-white/[0.06] dark:bg-zinc-950">
                             {showImg ? (
                               <img
                                 src={file.objectUrl}
@@ -1517,7 +1517,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <div className="flex flex-col items-center gap-1 text-slate-400 dark:text-zinc-500">
+                              <div className="flex flex-col items-center gap-1 text-slate-700 dark:text-zinc-500">
                                 {ext === 'MOV' ? (
                                   <Film className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
                                 ) : (
@@ -1532,7 +1532,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                             <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                               {file.name}
                             </p>
-                            <div className="mt-0.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                            <div className="mt-0.5 flex items-center justify-between text-[11px] text-slate-700 dark:text-zinc-400">
                               <span className="font-mono">{ext}</span>
                               <span className="font-mono tabular-nums">{formatBytes(file.size)}</span>
                             </div>
@@ -1547,8 +1547,8 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                                 aria-pressed={review.approved}
                                 className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors ${
                                   review.approved
-                                    ? 'border-emerald-500 bg-emerald-600 text-white dark:bg-emerald-500 dark:text-zinc-950'
-                                    : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-500/45 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300'
+                                    ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950'
+                                    : 'border-slate-300 bg-white text-slate-800 hover:border-emerald-600/50 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300'
                                 }`}
                               >
                                 <Heart
@@ -1562,7 +1562,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                                 href={file.objectUrl}
                                 download={file.name}
                                 aria-label={`Télécharger ${file.name}`}
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-emerald-500/45 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-400"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 transition-colors hover:border-emerald-600/50 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-400"
                               >
                                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                               </a>
@@ -1574,7 +1574,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                               onChange={(e) => handleCommentChange(file, e.target.value)}
                               placeholder="Note (ex : Parfait pour le montage)"
                               aria-label={`Commentaire pour ${file.name}`}
-                              className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:placeholder:text-zinc-500"
+                              className="h-9 w-full rounded-xl border border-slate-300 bg-white px-2.5 text-xs text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:placeholder:text-zinc-500"
                             />
                           </div>
                         </li>
@@ -1589,7 +1589,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+            className="mt-5 flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
           >
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             <span>Nouvelle réception</span>

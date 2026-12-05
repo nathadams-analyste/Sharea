@@ -24,7 +24,7 @@ export const CopyAnimatedButton: React.FC<CopyAnimatedButtonProps> = ({
   const baseClass =
     variant === 'primary'
       ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400 font-semibold'
-      : 'border border-slate-200 bg-slate-100 text-slate-800 hover:border-emerald-500/50 hover:bg-slate-200/70 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.10] dark:hover:text-white font-medium';
+      : 'border border-slate-300 bg-slate-100 text-slate-900 hover:border-emerald-600 hover:bg-slate-200/80 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.10] dark:hover:text-white font-medium';
 
   return (
     <motion.button

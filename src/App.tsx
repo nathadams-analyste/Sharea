@@ -141,15 +141,15 @@ export default function App() {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-[#07090B] dark:text-zinc-100 pb-16">
+    <div className="relative min-h-screen overflow-x-hidden bg-slate-100 text-slate-900 transition-colors duration-200 dark:bg-[#07090B] dark:text-zinc-100 pb-16">
       {/* Subtle top emerald ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(16,185,129,0.06),transparent)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(16,185,129,0.08),transparent)]"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(5,150,105,0.08),transparent)] dark:bg-[radial-gradient(ellipse_75%_55%_at_50%_0%,rgba(16,185,129,0.08),transparent)]"
       />
 
       {/* Minimalist Top Bar: Logo + Tabs + Install + Theme Switch + Fonctionnement */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl transition-colors duration-200 dark:border-white/[0.06] dark:bg-[#07090B]/80">
+      <header className="sticky top-0 z-30 border-b border-slate-300 bg-white/95 shadow-xs backdrop-blur-xl transition-colors duration-200 dark:border-white/[0.06] dark:bg-[#07090B]/80 dark:shadow-none">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 sm:h-16 sm:gap-3 sm:px-4">
           <a
             href="/"
@@ -164,7 +164,7 @@ export default function App() {
             <div
               role="tablist"
               aria-label="Choisir entre envoyer, recevoir ou convertir"
-              className="relative hidden sm:inline-grid grid-cols-3 rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
+              className="relative hidden sm:inline-grid grid-cols-3 rounded-full border border-slate-300 bg-slate-200/80 p-1 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
             >
               {(
                 [
@@ -184,7 +184,7 @@ export default function App() {
                     className={`relative z-10 min-h-[36px] rounded-full px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 md:px-3.5 ${
                       isSelected
                         ? 'text-white dark:text-zinc-950'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                        : 'text-slate-700 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                     }`}
                   >
                     {isSelected && (
@@ -211,7 +211,7 @@ export default function App() {
                 theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'
               }
               title={theme === 'dark' ? 'Thème clair' : 'Thème sombre'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:border-emerald-500/50 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-400"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 shadow-sm transition-colors hover:border-emerald-600 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-400"
             >
               <AnimatePresence mode="wait" initial={false}>
                 {theme === 'dark' ? (
@@ -246,7 +246,7 @@ export default function App() {
               onClick={() => setIsHelpOpen(true)}
               whileTap={{ scale: 0.96 }}
               aria-label="Fonctionnement"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300 whitespace-nowrap md:px-3"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 shadow-sm transition-colors hover:border-emerald-600 hover:text-emerald-600 dark:border-white/10 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-emerald-500/40 dark:hover:text-emerald-300 whitespace-nowrap md:px-3"
             >
               <HelpCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <span className="hidden md:inline">Fonctionnement</span>
@@ -259,7 +259,7 @@ export default function App() {
           <div
             role="tablist"
             aria-label="Choisir entre envoyer, recevoir ou convertir"
-            className="relative grid w-full grid-cols-3 rounded-full border border-slate-200 bg-slate-100 p-0.5 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
+            className="relative grid w-full grid-cols-3 rounded-full border border-slate-300 bg-slate-200/80 p-0.5 dark:border-white/10 dark:bg-zinc-900/80 dark:backdrop-blur-xl"
           >
             {(
               [
@@ -279,7 +279,7 @@ export default function App() {
                   className={`relative z-10 min-h-[36px] rounded-full px-2 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
                     isSelected
                       ? 'text-white dark:text-zinc-950'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                   }`}
                 >
                   {isSelected && (
@@ -301,8 +301,8 @@ export default function App() {
       <main className="relative z-10 mx-auto max-w-xl px-4 pt-5 sm:pt-7">
         {/* Clean Minimal Micro-Badge, Compact Heading & Lottie Vector Flow Banner */}
         <div className="mb-5 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-600/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-600/45 bg-emerald-600/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:font-medium dark:text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
             <span>0 % compression • Qualité originale</span>
           </div>
 
@@ -357,18 +357,18 @@ export default function App() {
         <section
           aria-label="Historique local des transferts récents"
           data-testid="transfer-history-section"
-          className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-5"
+          className="mt-5 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-5"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
                 <Clock className="h-4 w-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">
                 <h2 className="text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
                   Historique local des transferts
                 </h2>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                <p className="text-[11px] text-slate-700 dark:text-zinc-400">
                   Stocké uniquement dans ce navigateur
                 </p>
               </div>
@@ -379,7 +379,7 @@ export default function App() {
                 type="button"
                 onClick={() => clearTransferHistory()}
                 aria-label="Effacer l'historique local des transferts"
-                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-red-500/40 dark:hover:bg-red-950/30 dark:hover:text-red-300"
+                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 px-2.5 text-xs font-medium text-slate-800 transition-colors hover:border-red-400 hover:bg-red-50 hover:text-red-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300 dark:hover:border-red-500/40 dark:hover:bg-red-950/30 dark:hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Effacer</span>
@@ -388,7 +388,7 @@ export default function App() {
           </div>
 
           {transferHistory.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-3 text-center text-xs text-slate-500 dark:border-white/[0.08] dark:bg-[#07090B]/40 dark:text-zinc-400">
+            <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-100/80 px-3.5 py-3 text-center text-xs text-slate-700 dark:border-white/[0.08] dark:bg-[#07090B]/40 dark:text-zinc-400">
               Aucun transfert récent enregistré sur cet appareil.
             </p>
           ) : (
@@ -401,14 +401,14 @@ export default function App() {
                 return (
                   <li
                     key={entry.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-white/[0.08] dark:bg-[#07090B]/50"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-300 bg-slate-100/80 px-3 py-2.5 dark:border-white/[0.08] dark:bg-[#07090B]/50"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
                           isSent
-                            ? 'bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
-                            : 'bg-slate-200/70 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-200'
+                            ? 'bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : 'bg-slate-200 text-slate-800 dark:bg-white/[0.08] dark:text-zinc-200'
                         }`}
                       >
                         {isSent ? (
@@ -425,7 +425,7 @@ export default function App() {
                         >
                           {summary}
                         </p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-700 dark:text-zinc-400">
                           <time dateTime={entry.timestampIso}>
                             {formatTransferHistoryDate(entry.timestampIso)}
                           </time>
@@ -441,7 +441,7 @@ export default function App() {
                           {entry.totalBytes > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums">{formatBytes(entry.totalBytes)}</span>
+                              <span className="font-mono font-medium text-slate-900 dark:text-zinc-300 tabular-nums">{formatBytes(entry.totalBytes)}</span>
                             </>
                           )}
                         </div>
@@ -451,8 +451,8 @@ export default function App() {
                     <span
                       className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold ${
                         isSent
-                          ? 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : 'bg-slate-200/80 text-slate-700 dark:bg-white/[0.08] dark:text-zinc-300'
+                          ? 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'bg-slate-200 text-slate-800 dark:bg-white/[0.08] dark:text-zinc-300'
                       }`}
                     >
                       {isSent ? 'Envoyé' : 'Reçu'}
@@ -467,15 +467,15 @@ export default function App() {
       </main>
 
       <footer className="relative z-10 mx-auto mt-10 max-w-xl px-4 text-center">
-        <p className="text-xs text-slate-400 dark:text-zinc-500">
+        <p className="text-xs text-slate-700 dark:text-zinc-500">
           Sharea • Une solution développée par{' '}
           <button
             type="button"
             onClick={() => setIsAboutOpen(true)}
-            className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 dark:text-zinc-300 dark:hover:text-emerald-400"
+            className="inline-flex items-center gap-1.5 font-semibold text-slate-900 transition-colors hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:font-medium dark:text-zinc-300 dark:hover:text-emerald-400"
           >
             <span>Raphael Business Pro</span>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="rounded-full border border-emerald-600/40 bg-emerald-600/12 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-400">
               À propos
             </span>
           </button>

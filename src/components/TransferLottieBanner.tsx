@@ -484,12 +484,12 @@ export const TransferLottieBanner: React.FC<TransferLottieBannerProps> = ({
   return (
     <div
       data-testid="transfer-lottie-banner"
-      className={`relative mx-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/[0.08] dark:bg-zinc-900/55 dark:backdrop-blur-xl ${
+      className={`relative mx-auto rounded-2xl border border-slate-300 bg-white shadow-sm dark:border-white/[0.08] dark:bg-zinc-900/55 dark:backdrop-blur-xl ${
         compact ? 'px-3.5 py-2.5' : 'mt-4 px-4 py-3 max-w-md sm:px-5'
       }`}
     >
       {/* Terminal Pair Header Caption */}
-      <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-600 dark:text-zinc-300">
+      <div className="flex items-center justify-between px-1 text-[11px] font-semibold text-slate-800 dark:text-zinc-300">
         <AnimatePresence mode="wait">
           <motion.span
             key={`from-label-${currentPair.from}`}
@@ -503,7 +503,7 @@ export const TransferLottieBanner: React.FC<TransferLottieBannerProps> = ({
           </motion.span>
         </AnimatePresence>
 
-        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+        <span className="text-[10px] font-semibold text-emerald-600 dark:font-medium dark:text-emerald-400">
           {isCompleted ? 'Transmis • 100 % brut' : 'Flux binaire sans perte'}
         </span>
 
@@ -539,7 +539,7 @@ export const TransferLottieBanner: React.FC<TransferLottieBannerProps> = ({
             onClick={() => setShowCustomEditor((prev) => !prev)}
             title="Personnaliser le JSON Lottie (customLottieData)"
             aria-label="Personnaliser l'animation Lottie"
-            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 opacity-50 transition-opacity hover:opacity-100 hover:text-emerald-600 dark:text-zinc-500 dark:hover:text-emerald-400"
+            className="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 opacity-75 transition-opacity hover:opacity-100 hover:text-emerald-600 dark:text-zinc-500 dark:opacity-50 dark:hover:opacity-100 dark:hover:text-emerald-400"
           >
             <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -553,17 +553,17 @@ export const TransferLottieBanner: React.FC<TransferLottieBannerProps> = ({
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
-            className="mt-2 space-y-2 border-t border-slate-100 pt-2.5 text-left dark:border-white/[0.08]"
+            className="mt-2 space-y-2 border-t border-slate-300 pt-2.5 text-left dark:border-white/[0.08]"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">
+              <span className="text-[11px] font-medium text-slate-700 dark:text-zinc-300">
                 Coller un JSON LottieFiles (<code className="font-mono text-emerald-600 dark:text-emerald-400">customLottieData</code>)
               </span>
               <button
                 type="button"
                 onClick={() => setShowCustomEditor(false)}
                 aria-label="Fermer l'éditeur JSON Lottie"
-                className="text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-white"
+                className="text-slate-700 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -576,7 +576,7 @@ export const TransferLottieBanner: React.FC<TransferLottieBannerProps> = ({
                 setJsonInput(e.target.value);
               }}
               placeholder='{"v":"5.7.4","fr":60,"layers":[...]} (laisser vide pour défaut)'
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2 font-mono text-[11px] text-slate-800 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-200"
+              className="w-full rounded-lg border border-slate-300 bg-slate-100 p-2 font-mono text-[11px] text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-white/10 dark:bg-[#07090B] dark:text-zinc-200 dark:placeholder:text-zinc-500"
             />
             {jsonError && <p className="text-[11px] text-red-600 dark:text-red-400">{jsonError}</p>}
             <div className="flex justify-end gap-2">

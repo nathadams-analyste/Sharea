@@ -167,20 +167,20 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
               onClick={() => handleCategoryChange(item.id)}
               className={`flex min-h-[60px] flex-col items-start justify-center rounded-2xl border p-3 text-left transition-all ${
                 active
-                  ? 'border-emerald-500/60 bg-emerald-500/10 text-slate-900 shadow-sm dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-500/40 dark:border-white/10 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:border-white/20'
+                  ? 'border-emerald-600 bg-emerald-600/12 text-slate-900 shadow-sm dark:border-emerald-500/50 dark:bg-emerald-500/15 dark:text-white'
+                  : 'border-slate-300 bg-white text-slate-700 shadow-sm hover:border-emerald-600/50 dark:border-white/10 dark:bg-zinc-900/60 dark:text-zinc-300 dark:hover:border-white/20'
               }`}
             >
               <div className="flex items-center gap-1.5">
                 <Icon
                   className={`h-4 w-4 shrink-0 ${
-                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-400'
+                    active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-zinc-400'
                   }`}
                   aria-hidden="true"
                 />
                 <span className="text-xs font-semibold sm:text-sm whitespace-nowrap">{item.label}</span>
               </div>
-              <span className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400 truncate w-full">
+              <span className="mt-0.5 text-[11px] text-slate-700 dark:text-zinc-400 truncate w-full">
                 {item.sub}
               </span>
             </button>
@@ -191,7 +191,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
       {/* Main Converter Card */}
       <section
         aria-label="Convertisseur local 100 % sans perte"
-        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/70 dark:backdrop-blur-xl sm:p-5"
+        className="rounded-2xl border border-slate-300 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-zinc-900/70 dark:backdrop-blur-xl sm:p-5"
       >
         <input
           ref={fileInputRef}
@@ -224,16 +224,16 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
           }}
           className={`rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
             isDragging
-              ? 'border-emerald-500 bg-emerald-500/10'
-              : 'border-slate-200 bg-slate-50/70 hover:border-emerald-500/50 dark:border-white/10 dark:bg-[#07090B]/50 dark:hover:border-emerald-500/40'
+              ? 'border-emerald-600 bg-emerald-600/10'
+              : 'border-slate-300 bg-slate-100/80 hover:border-emerald-600/60 dark:border-white/10 dark:bg-[#07090B]/50 dark:hover:border-emerald-500/40'
           }`}
         >
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mx-auto flex w-full flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500"
+            className="mx-auto flex w-full flex-col items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600/15 text-emerald-600 dark:text-emerald-400">
               <Upload className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -243,7 +243,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
                   ? 'Choisir un fichier audio à décoder en WAV'
                   : 'Ajouter un ou plusieurs fichiers au ZIP brut'}
             </span>
-            <span className="text-xs text-slate-500 dark:text-zinc-400">
+            <span className="text-xs text-slate-700 dark:text-zinc-400">
               {category === 'image'
                 ? 'JPG, PNG, WebP, BMP, SVG, GIF · Résolution exacte conservée'
                 : category === 'audio'
@@ -256,17 +256,17 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
         {/* Selected File List */}
         {selectedFiles.length > 0 && (
           <div className="mt-4 space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-slate-700 dark:text-zinc-400">
               <span>
                 {selectedFiles.length === 1
                   ? '1 fichier sélectionné'
                   : `${selectedFiles.length} fichiers sélectionnés`}{' '}
-                · <span className="font-mono tabular-nums">{formatBytes(totalSelectedBytes)}</span>
+                · <span className="font-mono tabular-nums text-slate-900 dark:text-zinc-200">{formatBytes(totalSelectedBytes)}</span>
               </span>
               <button
                 type="button"
                 onClick={handleReset}
-                className="text-xs font-medium text-slate-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400"
+                className="text-xs font-medium text-slate-700 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400"
               >
                 Tout retirer
               </button>
@@ -276,20 +276,20 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
               {selectedFiles.map((file, idx) => (
                 <li
                   key={`${file.name}-${file.size}-${idx}`}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs dark:border-white/[0.08] dark:bg-[#07090B]/60"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-300 bg-slate-100/80 px-3 py-2 text-xs dark:border-white/[0.08] dark:bg-[#07090B]/60"
                 >
-                  <span className="truncate font-medium text-slate-800 dark:text-zinc-100">
+                  <span className="truncate font-medium text-slate-900 dark:text-zinc-100">
                     {file.name}
                   </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono tabular-nums text-slate-500 dark:text-zinc-400">
+                    <span className="font-mono tabular-nums text-slate-700 dark:text-zinc-400">
                       {formatBytes(file.size)}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRemoveFile(idx)}
                       aria-label={`Retirer ${file.name}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-700 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -303,7 +303,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
         {/* Format Options */}
         {category === 'image' && (
           <div className="mt-4">
-            <p className="mb-2 text-xs font-medium text-slate-600 dark:text-zinc-300">
+            <p className="mb-2 text-xs font-medium text-slate-700 dark:text-zinc-300">
               Format de sortie sans perte
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -319,12 +319,12 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
                     }}
                     className={`min-h-[48px] rounded-xl border px-3 py-2 text-left transition-colors ${
                       selected
-                        ? 'border-emerald-500 bg-emerald-500/12 text-slate-900 dark:bg-emerald-500/15 dark:text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-500/40 dark:border-white/10 dark:bg-[#07090B]/50 dark:text-zinc-300'
+                        ? 'border-emerald-600 bg-emerald-600/12 text-slate-900 dark:border-emerald-500 dark:bg-emerald-500/15 dark:text-white'
+                        : 'border-slate-300 bg-slate-100/80 text-slate-700 hover:border-emerald-600/50 dark:border-white/10 dark:bg-[#07090B]/50 dark:text-zinc-300'
                     }`}
                   >
-                    <div className="text-xs font-semibold">{opt.label}</div>
-                    <div className="text-[10px] text-slate-500 dark:text-zinc-400">{opt.hint}</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white">{opt.label}</div>
+                    <div className="text-[10px] text-slate-700 dark:text-zinc-400">{opt.hint}</div>
                   </button>
                 );
               })}
@@ -336,7 +336,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
           <div className="mt-4">
             <label
               htmlFor="zip-archive-name"
-              className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300"
             >
               Nom de l’archive .zip (méthode STORE)
             </label>
@@ -349,13 +349,13 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
                 setConvertedOutput(null);
               }}
               placeholder="Sharea_Archive_Brute.zip"
-              className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-white/10 dark:bg-[#07090B]/70 dark:text-white"
+              className="w-full min-h-[42px] rounded-xl border border-slate-300 bg-slate-100 px-3 text-xs font-medium text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none dark:border-white/10 dark:bg-[#07090B]/70 dark:text-white dark:placeholder:text-zinc-500 dark:focus:border-emerald-500"
             />
           </div>
         )}
 
         {/* Privacy note */}
-        <div className="mt-4 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+        <div className="mt-4 flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-400">
           <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           <span>Traitement 100 % local dans votre navigateur — aucun fichier envoyé sur un serveur.</span>
         </div>
@@ -395,7 +395,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
         {convertedOutput && (
           <div
             data-testid="converter-result-card"
-            className="mt-5 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.06] p-4 dark:bg-emerald-500/10"
+            className="mt-5 rounded-2xl border border-emerald-600/45 bg-emerald-600/[0.08] p-4 dark:border-emerald-500/35 dark:bg-emerald-500/10"
           >
             <div className="flex items-start gap-2.5">
               <CheckCircle2
@@ -406,11 +406,11 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                   {convertedOutput.file.name}
                 </p>
-                <p className="mt-0.5 text-xs text-emerald-700 dark:text-emerald-300">
+                <p className="mt-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
                   {convertedOutput.formatLabel}
                 </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-zinc-300 font-mono tabular-nums">
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-700 dark:text-zinc-300 font-mono tabular-nums">
                   {convertedOutput.width && convertedOutput.height && (
                     <>
                       <span>
@@ -450,7 +450,7 @@ export const ConvertPanel: React.FC<ConvertPanelProps> = ({ onSendWithSharea }) 
               <button
                 type="button"
                 onClick={handleDownloadResult}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 shadow-sm transition-colors hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-900 dark:text-white dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-900 shadow-sm transition-colors hover:border-emerald-600/60 hover:text-emerald-700 dark:border-white/15 dark:bg-zinc-900 dark:text-white dark:hover:border-emerald-500/50 dark:hover:text-emerald-300"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>Télécharger le fichier</span>

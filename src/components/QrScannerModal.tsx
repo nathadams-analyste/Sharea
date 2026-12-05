@@ -110,14 +110,14 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
       aria-modal="true"
       aria-labelledby="qr-scanner-title"
     >
-      <div className="w-full max-w-md rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-zinc-900/95 dark:backdrop-blur-xl sm:rounded-3xl sm:p-6">
+      <div className="w-full max-w-md rounded-t-3xl border border-slate-300 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-zinc-900/95 dark:backdrop-blur-xl sm:rounded-3xl sm:p-6">
         <div
-          className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-zinc-700 sm:hidden"
+          className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-zinc-700 sm:hidden"
           aria-hidden="true"
         />
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
               <Camera className="h-4 w-4" aria-hidden="true" />
             </span>
             <h2 id="qr-scanner-title" className="text-base font-semibold text-slate-900 dark:text-white">
@@ -128,18 +128,18 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fermer le scanner QR"
-            className="flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+            className="flex min-h-[44px] min-w-[44px] -mr-2 items-center justify-center rounded-xl text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#07090B]">
+        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-300 bg-slate-100 dark:border-white/10 dark:bg-[#07090B]">
           <div id={`qr-reader-${scannerRegionId}`} className="min-h-[260px] w-full" />
         </div>
 
         {isStarting && !errorMessage && (
-          <p className="mt-3 text-center text-xs text-slate-500 dark:text-zinc-400">
+          <p className="mt-3 text-center text-xs text-slate-700 dark:text-zinc-400">
             Initialisation de la caméra...
           </p>
         )}
@@ -149,7 +149,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
             role="alert"
             className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-50 p-3.5 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
           >
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400 mt-0.5" aria-hidden="true" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
             <span>{errorMessage}</span>
           </div>
         )}
@@ -157,7 +157,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="mt-4 w-full min-h-[48px] rounded-xl border border-slate-200 bg-slate-100 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+          className="mt-4 w-full min-h-[48px] rounded-xl border border-slate-300 bg-slate-100 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
         >
           Fermer
         </button>
