@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Peer, { DataConnection } from 'peerjs';
+import Peer, { DataConnection, PeerConnectOption } from 'peerjs';
 import { motion } from 'motion/react';
 import {
   AlertCircle,
+  AlertTriangle,
   Archive,
   CheckCircle2,
   Cloud,
@@ -28,19 +29,29 @@ import {
   extractCodeFromInput,
   formatBytes,
   formatShortHash,
+  generateShortCode,
   getFileExtension,
+  isLikelyMobileDevice,
   isValidPeerCode,
   isValidPinCode,
   toPeerId,
 } from '../utils/transferRules';
 import {
+  MOBILE_P2P_WARNING_TEXT,
   P2PFileMetadata,
+  P2PResumeCursor,
   ProofingReview,
   TransferPayloadKind,
   assembleOriginalBlob,
-  isControlMessage,
+  decodeControlMessage,
+  sendControlMessage,
   toArrayBuffer,
 } from '../utils/p2pProtocol';
+import {
+  buildOptimalPeerRtcConfig,
+  prioritizeLocalIceCandidatesInSdp,
+} from '../utils/p2pOptimization';
+import { acquireActiveTransferLocks } from '../utils/transferLocks';
 import { createUncompressedZip } from '../utils/zipBundler';
 import {
   decryptChunk,
@@ -57,7 +68,9 @@ import {
   downloadCloudBlobWithProgress,
   getSimulatedCloudPayload,
   parseCloudUrlFromInput,
+  registerCloudStreamDownload,
   requestCloudDownloadUrl,
+  subscribeCloudStreamEvents,
 } from '../utils/cloudClient';
 import { recordTransferHistory } from '../utils/transferHistory';
 import { QrScannerModal } from './QrScannerModal';
@@ -70,6 +83,7 @@ type ReceiveStatus =
   | 'connected'
   | 'pin-required'
   | 'receiving'
+  | 'reconnecting'
   | 'completed'
   | 'destroyed'
   | 'error';
@@ -93,10 +107,7 @@ interface ReceivePanelProps {
   initialEncryptionKey?: string | null;
 }
 
-const PEER_ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-];
+const MAX_P2P_RESUME_ATTEMPTS = 10;
 
 function triggerBrowserDownload(objectUrl: string, filename: string) {
   const anchor = document.createElement('a');
@@ -106,6 +117,24 @@ function triggerBrowserDownload(objectUrl: string, filename: string) {
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
+}
+
+/**
+ * Hidden <iframe> navigation ensures Chromium/Android/Safari route the
+ * `/__sharea_cloud_download/<streamId>` request through the controlling Service Worker
+ * (unlike `<a download>` which bypasses Service Worker fetch interception in Chromium).
+ */
+function triggerServiceWorkerStreamDownload(streamUrl: string) {
+  const iframe = document.createElement('iframe');
+  iframe.style.display = 'none';
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.src = streamUrl;
+  document.body.appendChild(iframe);
+  window.setTimeout(() => {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  }, 60000);
 }
 
 function isPreviewableImage(mimeType: string, ext: string): boolean {
@@ -127,6 +156,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 }) => {
   const localOs = useMemo<DeviceOS>(
     () => (typeof navigator !== 'undefined' ? detectDeviceOS(navigator.userAgent) : 'linux'),
+    []
+  );
+  const isMobile = useMemo(
+    () => (typeof navigator !== 'undefined' ? isLikelyMobileDevice(navigator.userAgent) : false),
     []
   );
 
@@ -182,23 +215,58 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const [verifiedSha256, setVerifiedSha256] = useState<string | null>(null);
   const [integrityVerified, setIntegrityVerified] = useState<boolean>(false);
 
+  const [cloudStreamNative, setCloudStreamNative] = useState<boolean>(false);
+
   const peerRef = useRef<Peer | null>(null);
   const activeConnRef = useRef<DataConnection | null>(null);
   const cloudAbortRef = useRef<AbortController | null>(null);
+  const cloudStreamUnsubRef = useRef<(() => void) | null>(null);
   const activeChunksRef = useRef<ArrayBuffer[]>([]);
   const activeMetaRef = useRef<{ index: number; meta: P2PFileMetadata } | null>(null);
+  const activeFileBytesReceivedRef = useRef<number>(0);
+  const totalBytesReceivedRef = useRef<number>(0);
+  const lastUiProgressMsRef = useRef<number>(0);
   const fileHasherRef = useRef<ChainSha256>(new ChainSha256());
   const batchHasherRef = useRef<ChainSha256>(new ChainSha256());
   const receivedListRef = useRef<ReceivedFileItem[]>([]);
   const zipBundledRef = useRef<boolean>(false);
   const selfDestructRef = useRef<boolean>(false);
   const encryptedSessionRef = useRef<boolean>(false);
+  const pinVerifiedRef = useRef<boolean>(false);
   const aesKeyRef = useRef<CryptoKey | null>(null);
   const urlKeyRef = useRef<string | null>(initialEncryptionKey ?? null);
   const objectUrlsRef = useRef<string[]>([]);
   const autoConnectTriggeredRef = useRef<boolean>(false);
+  const p2pSessionTokenRef = useRef<number>(0);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const resumeAttemptsRef = useRef<number>(0);
+  const activeTargetCodeRef = useRef<string>('');
+  const statusRef = useRef<ReceiveStatus>('idle');
+  statusRef.current = status;
+
+  const shouldHoldTransferLocks =
+    status === 'connecting' ||
+    status === 'connected' ||
+    status === 'pin-required' ||
+    status === 'receiving' ||
+    status === 'reconnecting' ||
+    cloudStatus === 'downloading' ||
+    cloudStatus === 'decrypting';
+
+  useEffect(() => {
+    if (!shouldHoldTransferLocks) return;
+    const lockHandle = acquireActiveTransferLocks();
+    return () => {
+      void lockHandle.release();
+    };
+  }, [shouldHoldTransferLocks]);
 
   const cleanupPeer = useCallback(() => {
+    p2pSessionTokenRef.current += 1;
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
     if (peerRef.current) {
       peerRef.current.destroy();
       peerRef.current = null;
@@ -207,6 +275,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     if (cloudAbortRef.current) {
       cloudAbortRef.current.abort();
       cloudAbortRef.current = null;
+    }
+    if (cloudStreamUnsubRef.current) {
+      cloudStreamUnsubRef.current();
+      cloudStreamUnsubRef.current = null;
     }
   }, []);
 
@@ -227,7 +299,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const finalizeSelfDestructAfterDownload = useCallback(() => {
     if (!selfDestructRef.current) return;
     if (activeConnRef.current && activeConnRef.current.open) {
-      activeConnRef.current.send({ type: 'download-confirmed' });
+      sendControlMessage(activeConnRef.current, { type: 'download-confirmed' });
     }
     window.setTimeout(() => {
       cleanupPeer();
@@ -242,7 +314,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const sendProofingUpdate = useCallback((nextReviewsMap: Record<number, ProofingReview>) => {
     const list = Object.values(nextReviewsMap);
     if (activeConnRef.current && activeConnRef.current.open) {
-      activeConnRef.current.send({
+      sendControlMessage(activeConnRef.current, {
         type: 'proofing-update',
         reviews: list,
       });
@@ -306,12 +378,18 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       if (cloudAbortRef.current) {
         cloudAbortRef.current.abort();
       }
+      if (cloudStreamUnsubRef.current) {
+        cloudStreamUnsubRef.current();
+        cloudStreamUnsubRef.current = null;
+      }
+
       const abortController = new AbortController();
       cloudAbortRef.current = abortController;
 
       setCloudStatus('downloading');
       setCloudError(null);
       setCloudBackendMode(null);
+      setCloudStreamNative(false);
       setCloudBytesReceived(0);
       setCloudTotalBytes(target.size ?? 0);
       setCloudStartMs(Date.now());
@@ -326,9 +404,76 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
         if (apiResult.mode === 'r2') {
           setCloudBackendMode('r2');
-          const resolvedSize = apiResult.size ?? target.size ?? 0;
+          const resolvedSize = target.size ?? apiResult.size ?? 0;
+          const resolvedName = apiResult.fileName || target.fileName;
+          const resolvedMime =
+            target.mimeType !== 'application/octet-stream'
+              ? target.mimeType
+              : apiResult.contentType;
           setCloudTotalBytes(resolvedSize);
 
+          // Prefer Service Worker native ReadableStream / TransformStream download (survives background)
+          const streamId = `r2-${target.fileId}-${generateShortCode(6)}-${Date.now()}`;
+          const registered = await registerCloudStreamDownload({
+            streamId,
+            mode: 'r2',
+            downloadUrl: apiResult.downloadUrl,
+            fileName: resolvedName,
+            mimeType: resolvedMime,
+            originalSize: target.size,
+            keyBase64Url: target.encryptionKey,
+          });
+          if (abortController.signal.aborted) return;
+
+          if (registered) {
+            setCloudStreamNative(true);
+            cloudStreamUnsubRef.current = subscribeCloudStreamEvents(streamId, {
+              onProgress: (loaded, total) => {
+                if (abortController.signal.aborted) return;
+                setCloudBytesReceived(loaded);
+                if (total > 0) setCloudTotalBytes(total);
+              },
+              onComplete: (bytesDecrypted, localSha) => {
+                if (abortController.signal.aborted) return;
+                cloudStreamUnsubRef.current?.();
+                cloudStreamUnsubRef.current = null;
+
+                const finalSize = bytesDecrypted || resolvedSize;
+                const integrityOk =
+                  !target.sha256 || (localSha.length > 0 && localSha.startsWith(target.sha256));
+
+                setCloudReadyFile({
+                  name: resolvedName,
+                  size: finalSize,
+                  objectUrl: '',
+                  sha256: localSha,
+                  integrityOk,
+                });
+                setCloudTotalBytes(finalSize);
+                setCloudBytesReceived(finalSize);
+                setCloudStatus('completed');
+                recordTransferHistory({
+                  id: `cloud-recv-${target.fileId}`,
+                  direction: 'received',
+                  mode: 'cloud',
+                  fileNames: [resolvedName],
+                  totalBytes: finalSize,
+                });
+              },
+              onError: (msg) => {
+                if (abortController.signal.aborted) return;
+                cloudStreamUnsubRef.current?.();
+                cloudStreamUnsubRef.current = null;
+                setCloudStatus('error');
+                setCloudError(msg);
+              },
+            });
+
+            triggerServiceWorkerStreamDownload(registered.streamUrl);
+            return;
+          }
+
+          // Fallback when Service Worker is unavailable
           const { buffer, contentType } = await downloadCloudBlobWithProgress(
             apiResult.downloadUrl,
             apiResult.size ?? target.size,
@@ -341,7 +486,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           if (abortController.signal.aborted) return;
 
           setCloudStatus('decrypting');
-          const resolvedMime = target.mimeType !== 'application/octet-stream' ? target.mimeType : contentType;
+          const fallbackMime = target.mimeType !== 'application/octet-stream' ? target.mimeType : contentType;
           let finalBlob: Blob;
 
           if (isEncryptedCloudContainer(buffer)) {
@@ -349,11 +494,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               throw new Error('Clé de déchiffrement AES-256 manquante (#key=) dans le lien Cloud.');
             }
             const aesKey = await importEncryptionKey(target.encryptionKey);
-            finalBlob = await decryptCloudBuffer(buffer, aesKey, resolvedMime);
-          } else if (target.encryptionKey) {
-            finalBlob = new Blob([buffer], { type: resolvedMime || 'application/octet-stream' });
+            finalBlob = await decryptCloudBuffer(buffer, aesKey, fallbackMime);
           } else {
-            finalBlob = new Blob([buffer], { type: resolvedMime || 'application/octet-stream' });
+            finalBlob = new Blob([buffer], { type: fallbackMime || 'application/octet-stream' });
           }
 
           const hasher = new ChainSha256();
@@ -370,7 +513,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           const objectUrl = URL.createObjectURL(finalBlob);
           objectUrlsRef.current.push(objectUrl);
 
-          const resolvedName = apiResult.fileName || target.fileName;
           setCloudReadyFile({
             name: resolvedName,
             size: finalBlob.size,
@@ -392,11 +534,74 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           return;
         }
 
-        // Simulation fallback in preview
+        // Simulation fallback in preview (routed through Service Worker RD256 TransformStream when active)
         setCloudBackendMode('simulation');
         const simEntry = getSimulatedCloudPayload(target.fileId);
         if (!simEntry) {
           setCloudStatus('simulation-info');
+          return;
+        }
+
+        const simStreamId = `sim-${simEntry.fileId}-${generateShortCode(6)}-${Date.now()}`;
+        const registeredSim = await registerCloudStreamDownload({
+          streamId: simStreamId,
+          mode: 'simulation',
+          encryptedBlob: simEntry.blob,
+          fileName: simEntry.fileName,
+          mimeType: simEntry.mimeType,
+          originalSize: simEntry.originalSize,
+          keyBase64Url: target.encryptionKey,
+        });
+        if (abortController.signal.aborted) return;
+
+        if (registeredSim) {
+          setCloudStreamNative(true);
+          setCloudTotalBytes(simEntry.originalSize);
+          cloudStreamUnsubRef.current = subscribeCloudStreamEvents(simStreamId, {
+            onProgress: (loaded, total) => {
+              if (abortController.signal.aborted) return;
+              setCloudBytesReceived(loaded);
+              if (total > 0) setCloudTotalBytes(total);
+            },
+            onComplete: (bytesDecrypted, localSha) => {
+              if (abortController.signal.aborted) return;
+              cloudStreamUnsubRef.current?.();
+              cloudStreamUnsubRef.current = null;
+
+              if (simEntry.selfDestruct) {
+                deleteSimulatedCloudPayload(simEntry.fileId);
+              }
+              const finalSize = bytesDecrypted || simEntry.originalSize;
+              const integrityOk = localSha === simEntry.sha256;
+
+              setCloudReadyFile({
+                name: simEntry.fileName,
+                size: finalSize,
+                objectUrl: '',
+                sha256: localSha,
+                integrityOk,
+              });
+              setCloudTotalBytes(finalSize);
+              setCloudBytesReceived(finalSize);
+              setCloudStatus('completed');
+              recordTransferHistory({
+                id: `cloud-recv-${simEntry.fileId}`,
+                direction: 'received',
+                mode: 'cloud',
+                fileNames: [simEntry.fileName],
+                totalBytes: finalSize,
+              });
+            },
+            onError: (msg) => {
+              if (abortController.signal.aborted) return;
+              cloudStreamUnsubRef.current?.();
+              cloudStreamUnsubRef.current = null;
+              setCloudStatus('error');
+              setCloudError(msg);
+            },
+          });
+
+          triggerServiceWorkerStreamDownload(registeredSim.streamUrl);
           return;
         }
 
@@ -487,6 +692,403 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     void startCloudDownload(activeCloudLink);
   };
 
+  const openPeerConnection = useCallback(
+    (normalized: string, resumeCursor?: P2PResumeCursor) => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      if (peerRef.current) {
+        peerRef.current.destroy();
+        peerRef.current = null;
+      }
+      activeConnRef.current = null;
+
+      const sessionToken = p2pSessionTokenRef.current;
+      const peer = new Peer({
+        debug: 0,
+        config: buildOptimalPeerRtcConfig(),
+      });
+      peerRef.current = peer;
+
+      let connectionOpened = false;
+      let sessionTerminated = false;
+
+      const scheduleAutoResume = (reasonMessage: string) => {
+        if (sessionToken !== p2pSessionTokenRef.current || sessionTerminated) return;
+        const currentStatus = statusRef.current;
+        if (
+          currentStatus === 'completed' ||
+          currentStatus === 'destroyed' ||
+          currentStatus === 'error' ||
+          currentStatus === 'idle'
+        ) {
+          return;
+        }
+
+        // Only auto-resume if transfer already started or was connected/receiving
+        const canResume =
+          receivedListRef.current.length > 0 ||
+          activeFileBytesReceivedRef.current > 0 ||
+          currentStatus === 'receiving' ||
+          currentStatus === 'reconnecting';
+
+        if (!canResume) {
+          setStatus('error');
+          setErrorMessage(reasonMessage);
+          return;
+        }
+
+        if (resumeAttemptsRef.current >= MAX_P2P_RESUME_ATTEMPTS) {
+          setStatus('error');
+          setErrorMessage(
+            "La connexion avec l'émetteur n'a pas pu reprendre après plusieurs tentatives."
+          );
+          return;
+        }
+
+        setStatus('reconnecting');
+        const nextCursor: P2PResumeCursor = {
+          fileIndex: receivedListRef.current.length,
+          byteOffset: activeFileBytesReceivedRef.current,
+        };
+
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+          // Wait until user brings Sharea back to foreground, then reconnect immediately
+          return;
+        }
+
+        const delayMs = Math.min(4000, 700 + resumeAttemptsRef.current * 500);
+        resumeAttemptsRef.current += 1;
+        reconnectTimerRef.current = window.setTimeout(() => {
+          if (sessionToken !== p2pSessionTokenRef.current) return;
+          openPeerConnection(normalized, nextCursor);
+        }, delayMs);
+      };
+
+      const connectionTimeout = window.setTimeout(() => {
+        if (!connectionOpened && sessionToken === p2pSessionTokenRef.current) {
+          if (resumeCursor && (resumeCursor.fileIndex > 0 || resumeCursor.byteOffset > 0)) {
+            scheduleAutoResume(`Impossible de joindre l'émetteur (${normalized}).`);
+          } else {
+            setStatus('error');
+            setErrorMessage(
+              `Impossible de joindre l'émetteur (${normalized}). Vérifiez que la session d'envoi est active.`
+            );
+            cleanupPeer();
+          }
+        }
+      }, 15000);
+
+      peer.on('open', () => {
+        if (sessionToken !== p2pSessionTokenRef.current) return;
+        const connectOpts = {
+          reliable: true,
+          serialization: 'raw',
+          sdpTransform: prioritizeLocalIceCandidatesInSdp,
+        } as PeerConnectOption;
+
+        const conn = peer.connect(toPeerId(normalized), connectOpts);
+        activeConnRef.current = conn;
+
+        let dataQueue: Promise<void> = Promise.resolve();
+
+        conn.on('open', () => {
+          if (sessionToken !== p2pSessionTokenRef.current) return;
+          connectionOpened = true;
+          resumeAttemptsRef.current = 0;
+          window.clearTimeout(connectionTimeout);
+          setStatus(resumeCursor ? 'receiving' : 'connected');
+          sendControlMessage(conn, {
+            type: 'receiver-hello',
+            receiverOs: localOs,
+          });
+        });
+
+        conn.on('data', (rawPayload) => {
+          dataQueue = dataQueue.then(async () => {
+            if (sessionToken !== p2pSessionTokenRef.current) return;
+
+            const payload = decodeControlMessage(rawPayload);
+            if (payload) {
+              if (payload.type === 'manifest') {
+                setSenderOs(payload.senderOs);
+                setPayloadKind(payload.kind);
+                setZipBundled(payload.zipBundled);
+                zipBundledRef.current = payload.zipBundled;
+                setSelfDestruct(Boolean(payload.selfDestruct));
+                selfDestructRef.current = Boolean(payload.selfDestruct);
+                encryptedSessionRef.current = Boolean(payload.encrypted);
+                setExifStripped(Boolean(payload.exifStripped));
+                setManifestFiles(payload.files);
+                setTotalBytes(payload.totalBytes);
+                if (!resumeCursor) {
+                  setStartTimeMs(Date.now());
+                }
+
+                if (payload.encrypted && !aesKeyRef.current && urlKeyRef.current) {
+                  try {
+                    aesKeyRef.current = await importEncryptionKey(urlKeyRef.current);
+                  } catch {
+                    aesKeyRef.current = null;
+                  }
+                }
+
+                const resumePayload: P2PResumeCursor | undefined =
+                  receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
+                    ? {
+                        fileIndex: receivedListRef.current.length,
+                        byteOffset: activeFileBytesReceivedRef.current,
+                      }
+                    : resumeCursor;
+
+                if (payload.requiresPin && !pinVerifiedRef.current) {
+                  setStatus('pin-required');
+                } else {
+                  setStatus('receiving');
+                  sendControlMessage(conn, {
+                    type: 'receiver-ready',
+                    resumeFrom: resumePayload,
+                  });
+                }
+                return;
+              }
+
+              if (payload.type === 'pin-result') {
+                if (payload.ok) {
+                  pinVerifiedRef.current = true;
+                  if (encryptedSessionRef.current && !aesKeyRef.current && payload.encryptionKey) {
+                    try {
+                      aesKeyRef.current = await importEncryptionKey(payload.encryptionKey);
+                    } catch {
+                      setPinError('Clé de déchiffrement AES-256 invalide.');
+                      return;
+                    }
+                  }
+                  setPinError(null);
+                  setStatus('receiving');
+                  const resumePayload: P2PResumeCursor | undefined =
+                    receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
+                      ? {
+                          fileIndex: receivedListRef.current.length,
+                          byteOffset: activeFileBytesReceivedRef.current,
+                        }
+                      : undefined;
+                  sendControlMessage(conn, {
+                    type: 'receiver-ready',
+                    resumeFrom: resumePayload,
+                  });
+                } else {
+                  setPinError(payload.message || 'Code PIN invalide.');
+                }
+                return;
+              }
+
+              if (payload.type === 'text-payload') {
+                let resolvedText = payload.text ?? '';
+                if (payload.encryptedCipher) {
+                  if (!aesKeyRef.current) {
+                    sessionTerminated = true;
+                    setStatus('error');
+                    setErrorMessage('Clé AES-256 manquante pour déchiffrer ce message.');
+                    return;
+                  }
+                  resolvedText = await decryptText(payload.encryptedCipher, aesKeyRef.current);
+                }
+                const utf8 = new TextEncoder().encode(resolvedText);
+                const localHash = await computeSha256Hex(utf8.buffer);
+                setReceivedText(resolvedText);
+                totalBytesReceivedRef.current = payload.byteLength;
+                setBytesReceived(payload.byteLength);
+                setVerifiedSha256(localHash);
+                setIntegrityVerified(localHash === payload.sha256);
+                recordTransferHistory({
+                  direction: 'received',
+                  mode: 'p2p',
+                  fileNames: ['Note_Sharea.txt'],
+                  totalBytes: payload.byteLength,
+                });
+                return;
+              }
+
+              if (payload.type === 'file-start') {
+                const isSameFileResume =
+                  typeof payload.resumeByteOffset === 'number' &&
+                  payload.resumeByteOffset > 0 &&
+                  activeMetaRef.current?.index === payload.fileIndex &&
+                  activeFileBytesReceivedRef.current === payload.resumeByteOffset;
+
+                if (!isSameFileResume) {
+                  activeChunksRef.current = [];
+                  activeFileBytesReceivedRef.current = 0;
+                  activeMetaRef.current = { index: payload.fileIndex, meta: payload.file };
+                  fileHasherRef.current = new ChainSha256();
+                }
+                setActiveFileName(payload.file.name);
+                setStatus('receiving');
+                return;
+              }
+
+              if (payload.type === 'file-end') {
+                const active = activeMetaRef.current;
+                if (active) {
+                  const { meta, index } = active;
+                  const rawBlob = assembleOriginalBlob(activeChunksRef.current, meta.mimeType);
+                  const fileSha256 = await fileHasherRef.current.digestHex();
+                  const objectUrl = URL.createObjectURL(rawBlob);
+                  objectUrlsRef.current.push(objectUrl);
+
+                  const item: ReceivedFileItem = {
+                    id: `${meta.name}-${payload.fileIndex}-${Date.now()}`,
+                    fileIndex: index,
+                    name: meta.name,
+                    mimeType: meta.mimeType,
+                    size: rawBlob.size,
+                    blob: rawBlob,
+                    objectUrl,
+                    sha256: fileSha256,
+                  };
+
+                  receivedListRef.current = [...receivedListRef.current, item];
+                  setReceivedFiles(receivedListRef.current);
+                  setBytesReceived(totalBytesReceivedRef.current);
+
+                  activeChunksRef.current = [];
+                  activeFileBytesReceivedRef.current = 0;
+                  activeMetaRef.current = null;
+                }
+                return;
+              }
+
+              if (payload.type === 'batch-complete') {
+                sessionTerminated = true;
+                const allItems = receivedListRef.current;
+                setBytesReceived(totalBytesReceivedRef.current);
+                if (allItems.length > 0) {
+                  const localBatchSha = await batchHasherRef.current.digestHex();
+                  setVerifiedSha256(localBatchSha);
+                  setIntegrityVerified(localBatchSha === payload.batchSha256);
+
+                  if (zipBundledRef.current && allItems.length > 1) {
+                    const { blob: zipBlob, filename } = await createUncompressedZip(
+                      allItems.map((f) => ({ name: f.name, blob: f.blob })),
+                      `Sharea_${normalized}.zip`
+                    );
+                    const zipUrl = URL.createObjectURL(zipBlob);
+                    objectUrlsRef.current.push(zipUrl);
+                    setZipArchiveUrl({ url: zipUrl, filename });
+                  } else if (allItems.length === 1 && !selfDestructRef.current) {
+                    triggerBrowserDownload(allItems[0].objectUrl, allItems[0].name);
+                  }
+
+                  recordTransferHistory({
+                    direction: 'received',
+                    mode: 'p2p',
+                    fileNames: allItems.map((f) => f.name),
+                    totalBytes: allItems.reduce((acc, f) => acc + f.size, 0),
+                  });
+                }
+
+                setStatus('completed');
+                setActiveFileName('');
+                return;
+              }
+
+              if (payload.type === 'transfer-error') {
+                sessionTerminated = true;
+                setStatus('error');
+                setErrorMessage(payload.message);
+                return;
+              }
+            }
+
+            const binaryChunk = toArrayBuffer(rawPayload);
+            if (binaryChunk) {
+              let plainChunk = binaryChunk;
+              if (encryptedSessionRef.current) {
+                if (!aesKeyRef.current) {
+                  sessionTerminated = true;
+                  setStatus('error');
+                  setErrorMessage('Clé AES-256 manquante (#key) pour déchiffrer ce bloc.');
+                  return;
+                }
+                try {
+                  plainChunk = await decryptChunk(binaryChunk, aesKeyRef.current);
+                } catch {
+                  sessionTerminated = true;
+                  setStatus('error');
+                  setErrorMessage('Échec du déchiffrement AES-GCM 256 bits.');
+                  return;
+                }
+              }
+              activeChunksRef.current.push(plainChunk);
+              activeFileBytesReceivedRef.current += plainChunk.byteLength;
+              totalBytesReceivedRef.current += plainChunk.byteLength;
+              await fileHasherRef.current.update(plainChunk);
+              await batchHasherRef.current.update(plainChunk);
+
+              const now = Date.now();
+              if (now - lastUiProgressMsRef.current >= 75) {
+                lastUiProgressMsRef.current = now;
+                setBytesReceived(totalBytesReceivedRef.current);
+              }
+            }
+          });
+        });
+
+        conn.on('close', () => {
+          window.clearTimeout(connectionTimeout);
+          scheduleAutoResume("La connexion avec l'émetteur a été interrompue.");
+        });
+
+        conn.on('error', (err) => {
+          window.clearTimeout(connectionTimeout);
+          scheduleAutoResume(err.message || 'Erreur lors de la réception P2P.');
+        });
+      });
+
+      peer.on('error', (err) => {
+        window.clearTimeout(connectionTimeout);
+        const errType = (err as { type?: string }).type;
+        if (errType === 'peer-unavailable' && !resumeCursor) {
+          sessionTerminated = true;
+          setStatus('error');
+          setErrorMessage(`Aucun transfert actif pour le code ${normalized}.`);
+          if (activeConnRef.current && activeConnRef.current.open) {
+            activeConnRef.current.close();
+          }
+          return;
+        }
+        scheduleAutoResume(err.message || 'Erreur de connexion WebRTC.');
+      });
+    },
+    [cleanupPeer, localOs]
+  );
+
+  // Automatic WebRTC resume as soon as mobile screen/app returns to foreground
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+      if (statusRef.current !== 'reconnecting') return;
+      const code = activeTargetCodeRef.current;
+      if (!code || !isValidPeerCode(code)) return;
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      resumeAttemptsRef.current += 1;
+      openPeerConnection(code, {
+        fileIndex: receivedListRef.current.length,
+        byteOffset: activeFileBytesReceivedRef.current,
+      });
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [openPeerConnection]);
+
   const connectToSender = useCallback(
     (rawCode: string) => {
       const parsedCloud = parseCloudUrlFromInput(rawCode);
@@ -529,13 +1131,19 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       revokeAllUrls();
       activeChunksRef.current = [];
       activeMetaRef.current = null;
+      activeFileBytesReceivedRef.current = 0;
+      totalBytesReceivedRef.current = 0;
+      lastUiProgressMsRef.current = 0;
       fileHasherRef.current = new ChainSha256();
       batchHasherRef.current = new ChainSha256();
       receivedListRef.current = [];
       zipBundledRef.current = false;
       selfDestructRef.current = false;
       encryptedSessionRef.current = false;
+      pinVerifiedRef.current = false;
       aesKeyRef.current = null;
+      resumeAttemptsRef.current = 0;
+      activeTargetCodeRef.current = normalized;
 
       setErrorMessage(null);
       setSenderOs(null);
@@ -556,248 +1164,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       setStartTimeMs(Date.now());
       setStatus('connecting');
 
-      const peer = new Peer({
-        debug: 0,
-        config: { iceServers: PEER_ICE_SERVERS },
-      });
-      peerRef.current = peer;
-
-      let connectionOpened = false;
-
-      const connectionTimeout = window.setTimeout(() => {
-        if (!connectionOpened) {
-          setStatus('error');
-          setErrorMessage(
-            `Impossible de joindre l'émetteur (${normalized}). Vérifiez que la session d'envoi est active.`
-          );
-          cleanupPeer();
-        }
-      }, 15000);
-
-      peer.on('open', () => {
-        const conn = peer.connect(toPeerId(normalized), {
-          reliable: true,
-        });
-        activeConnRef.current = conn;
-
-        conn.on('open', () => {
-          connectionOpened = true;
-          window.clearTimeout(connectionTimeout);
-          setStatus('connected');
-          conn.send({
-            type: 'receiver-hello',
-            receiverOs: localOs,
-          });
-        });
-
-        conn.on('data', async (payload) => {
-          if (isControlMessage(payload)) {
-            if (payload.type === 'manifest') {
-              setSenderOs(payload.senderOs);
-              setPayloadKind(payload.kind);
-              setZipBundled(payload.zipBundled);
-              zipBundledRef.current = payload.zipBundled;
-              setSelfDestruct(Boolean(payload.selfDestruct));
-              selfDestructRef.current = Boolean(payload.selfDestruct);
-              encryptedSessionRef.current = Boolean(payload.encrypted);
-              setExifStripped(Boolean(payload.exifStripped));
-              setManifestFiles(payload.files);
-              setTotalBytes(payload.totalBytes);
-              setStartTimeMs(Date.now());
-
-              if (payload.encrypted && urlKeyRef.current) {
-                try {
-                  aesKeyRef.current = await importEncryptionKey(urlKeyRef.current);
-                } catch {
-                  aesKeyRef.current = null;
-                }
-              }
-
-              if (payload.requiresPin) {
-                setStatus('pin-required');
-              } else {
-                setStatus('receiving');
-                conn.send({ type: 'receiver-ready' });
-              }
-              return;
-            }
-
-            if (payload.type === 'pin-result') {
-              if (payload.ok) {
-                if (encryptedSessionRef.current && !aesKeyRef.current && payload.encryptionKey) {
-                  try {
-                    aesKeyRef.current = await importEncryptionKey(payload.encryptionKey);
-                  } catch {
-                    setPinError('Clé de déchiffrement AES-256 invalide.');
-                    return;
-                  }
-                }
-                setPinError(null);
-                setStatus('receiving');
-                conn.send({ type: 'receiver-ready' });
-              } else {
-                setPinError(payload.message || 'Code PIN invalide.');
-              }
-              return;
-            }
-
-            if (payload.type === 'text-payload') {
-              let resolvedText = payload.text ?? '';
-              if (payload.encryptedCipher) {
-                if (!aesKeyRef.current) {
-                  setStatus('error');
-                  setErrorMessage('Clé AES-256 manquante pour déchiffrer ce message.');
-                  return;
-                }
-                resolvedText = await decryptText(payload.encryptedCipher, aesKeyRef.current);
-              }
-              const utf8 = new TextEncoder().encode(resolvedText);
-              const localHash = await computeSha256Hex(utf8.buffer);
-              setReceivedText(resolvedText);
-              setBytesReceived(payload.byteLength);
-              setVerifiedSha256(localHash);
-              setIntegrityVerified(localHash === payload.sha256);
-              recordTransferHistory({
-                direction: 'received',
-                mode: 'p2p',
-                fileNames: ['Note_Sharea.txt'],
-                totalBytes: payload.byteLength,
-              });
-              return;
-            }
-
-            if (payload.type === 'file-start') {
-              activeChunksRef.current = [];
-              activeMetaRef.current = { index: payload.fileIndex, meta: payload.file };
-              fileHasherRef.current = new ChainSha256();
-              setActiveFileName(payload.file.name);
-              setStatus('receiving');
-              return;
-            }
-
-            if (payload.type === 'file-end') {
-              const active = activeMetaRef.current;
-              if (active) {
-                const { meta, index } = active;
-                const rawBlob = assembleOriginalBlob(activeChunksRef.current, meta.mimeType);
-                const fileSha256 = await fileHasherRef.current.digestHex();
-                const objectUrl = URL.createObjectURL(rawBlob);
-                objectUrlsRef.current.push(objectUrl);
-
-                const item: ReceivedFileItem = {
-                  id: `${meta.name}-${payload.fileIndex}-${Date.now()}`,
-                  fileIndex: index,
-                  name: meta.name,
-                  mimeType: meta.mimeType,
-                  size: rawBlob.size,
-                  blob: rawBlob,
-                  objectUrl,
-                  sha256: fileSha256,
-                };
-
-                receivedListRef.current = [...receivedListRef.current, item];
-                setReceivedFiles(receivedListRef.current);
-
-                activeChunksRef.current = [];
-                activeMetaRef.current = null;
-              }
-              return;
-            }
-
-            if (payload.type === 'batch-complete') {
-              const allItems = receivedListRef.current;
-              if (allItems.length > 0) {
-                const localBatchSha = await batchHasherRef.current.digestHex();
-                setVerifiedSha256(localBatchSha);
-                setIntegrityVerified(localBatchSha === payload.batchSha256);
-
-                if (zipBundledRef.current && allItems.length > 1) {
-                  const { blob: zipBlob, filename } = await createUncompressedZip(
-                    allItems.map((f) => ({ name: f.name, blob: f.blob })),
-                    `Sharea_${normalized}.zip`
-                  );
-                  const zipUrl = URL.createObjectURL(zipBlob);
-                  objectUrlsRef.current.push(zipUrl);
-                  setZipArchiveUrl({ url: zipUrl, filename });
-                } else if (allItems.length === 1 && !selfDestructRef.current) {
-                  triggerBrowserDownload(allItems[0].objectUrl, allItems[0].name);
-                }
-
-                recordTransferHistory({
-                  direction: 'received',
-                  mode: 'p2p',
-                  fileNames: allItems.map((f) => f.name),
-                  totalBytes: allItems.reduce((acc, f) => acc + f.size, 0),
-                });
-              }
-
-              setStatus('completed');
-              setActiveFileName('');
-              return;
-            }
-
-            if (payload.type === 'transfer-error') {
-              setStatus('error');
-              setErrorMessage(payload.message);
-              return;
-            }
-          }
-
-          const binaryChunk = toArrayBuffer(payload);
-          if (binaryChunk) {
-            let plainChunk = binaryChunk;
-            if (encryptedSessionRef.current) {
-              if (!aesKeyRef.current) {
-                setStatus('error');
-                setErrorMessage('Clé AES-256 manquante (#key) pour déchiffrer ce bloc.');
-                return;
-              }
-              try {
-                plainChunk = await decryptChunk(binaryChunk, aesKeyRef.current);
-              } catch {
-                setStatus('error');
-                setErrorMessage('Échec du déchiffrement AES-GCM 256 bits.');
-                return;
-              }
-            }
-            activeChunksRef.current.push(plainChunk);
-            await fileHasherRef.current.update(plainChunk);
-            await batchHasherRef.current.update(plainChunk);
-            setBytesReceived((prev) => prev + plainChunk.byteLength);
-          }
-        });
-
-        conn.on('close', () => {
-          window.clearTimeout(connectionTimeout);
-          setStatus((current) => {
-            if (current === 'completed' || current === 'destroyed' || current === 'error') return current;
-            setErrorMessage("La connexion avec l'émetteur a été interrompue.");
-            return 'error';
-          });
-        });
-
-        conn.on('error', (err) => {
-          window.clearTimeout(connectionTimeout);
-          setStatus('error');
-          setErrorMessage(err.message || 'Erreur lors de la réception P2P.');
-        });
-      });
-
-      peer.on('error', (err) => {
-        window.clearTimeout(connectionTimeout);
-        const errType = (err as { type?: string }).type;
-        setStatus('error');
-        if (errType === 'peer-unavailable') {
-          setErrorMessage(`Aucun transfert actif pour le code ${normalized}.`);
-        } else {
-          setErrorMessage(err.message || 'Erreur de connexion WebRTC.');
-        }
-        if (activeConnRef.current && activeConnRef.current.open) {
-          activeConnRef.current.close();
-        }
-      });
+      openPeerConnection(normalized);
     },
-    [cleanupPeer, localOs, revokeAllUrls]
+    [cleanupPeer, openPeerConnection, revokeAllUrls]
   );
 
   useEffect(() => {
@@ -820,10 +1189,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       return;
     }
     setPinError(null);
-    activeConnRef.current?.send({
-      type: 'pin-verify',
-      pin: cleaned,
-    });
+    if (activeConnRef.current) {
+      sendControlMessage(activeConnRef.current, {
+        type: 'pin-verify',
+        pin: cleaned,
+      });
+    }
   };
 
   const handleCopyReceivedText = async () => {
@@ -842,10 +1213,15 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     cleanupPeer();
     revokeAllUrls();
     encryptedSessionRef.current = false;
+    pinVerifiedRef.current = false;
     aesKeyRef.current = null;
     urlKeyRef.current = null;
+    activeTargetCodeRef.current = '';
+    activeFileBytesReceivedRef.current = 0;
+    totalBytesReceivedRef.current = 0;
     setActiveCloudLink(null);
     setCloudStatus('ready');
+    setCloudStreamNative(false);
     setCloudError(null);
     setCloudReadyFile(null);
     setCloudPinInput('');
@@ -1028,7 +1404,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 <span className="text-slate-700 dark:text-zinc-300">
                   {cloudStatus === 'decrypting'
                     ? 'Déchiffrement AES-256 local...'
-                    : 'Téléchargement depuis Cloudflare R2...'}
+                    : cloudStreamNative
+                      ? 'Streaming natif AES-256 (continue en arrière-plan)...'
+                      : 'Téléchargement depuis Cloudflare R2...'}
                 </span>
                 <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                   {cloudStatus === 'decrypting' ? '100%' : `${cloudDownloadProgress.percent}%`}
@@ -1044,13 +1422,15 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                 <span>
                   {cloudTotalBytes > 0
                     ? `${cloudDownloadProgress.formattedTransferred} / ${cloudDownloadProgress.formattedTotal}`
                     : formatBytes(cloudBytesReceived)}
                 </span>
-                <span>{cloudDownloadProgress.speedLabel}</span>
+                <span>
+                  {cloudDownloadProgress.speedLabel} · ETA {cloudDownloadProgress.etaLabel}
+                </span>
               </div>
             </div>
           )}
@@ -1096,25 +1476,38 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                       : 'Fichier déchiffré'}
                   </span>
                 </span>
-                <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
-                  SHA-256: {formatShortHash(cloudReadyFile.sha256)}
-                </span>
+                {cloudReadyFile.sha256 && (
+                  <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-200/80">
+                    SHA-256: {formatShortHash(cloudReadyFile.sha256)}
+                  </span>
+                )}
               </div>
 
-              <a
-                href={cloudReadyFile.objectUrl}
-                download={cloudReadyFile.name}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Enregistrer {cloudReadyFile.name}</span>
-              </a>
+              {cloudReadyFile.objectUrl ? (
+                <a
+                  href={cloudReadyFile.objectUrl}
+                  download={cloudReadyFile.name}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Enregistrer {cloudReadyFile.name}</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void startCloudDownload()}
+                  className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition-colors hover:bg-emerald-500 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/20 dark:hover:bg-emerald-400"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Télécharger à nouveau {cloudReadyFile.name}</span>
+                </button>
+              )}
 
               {cloudBackendMode && (
                 <p className="text-center text-[11px] text-slate-700 dark:text-zinc-500">
                   {cloudBackendMode === 'r2'
-                    ? 'Source : Cloudflare R2 (URL signée S3 1h)'
-                    : 'Source : Simulation locale (aperçu)'}
+                    ? 'Source : Cloudflare R2 (streaming natif déchiffré à la volée)'
+                    : 'Source : Simulation locale (streaming Service Worker)'}
                 </p>
               )}
             </div>
@@ -1161,7 +1554,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 }
                 setCodeInput(extractCodeFromInput(rawVal));
               }}
-              disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
+              disabled={
+                status === 'connecting' ||
+                status === 'receiving' ||
+                status === 'reconnecting' ||
+                status === 'pin-required'
+              }
               className="mt-2 min-h-[56px] w-full rounded-xl border border-slate-300 bg-slate-100 px-4 text-center font-mono text-2xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
             />
           </div>
@@ -1180,7 +1578,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
             <motion.button
               type="submit"
               whileTap={{ scale: 0.98 }}
-              disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
+              disabled={
+                status === 'connecting' ||
+                status === 'receiving' ||
+                status === 'reconnecting' ||
+                status === 'pin-required'
+              }
               className="group relative flex min-h-[50px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors duration-150 hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/25 dark:hover:bg-emerald-400"
             >
               <span
@@ -1196,7 +1599,12 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               whileTap={{ scale: 0.98 }}
               whileHover={{ y: -1 }}
               onClick={() => setIsScannerOpen(true)}
-              disabled={status === 'connecting' || status === 'receiving' || status === 'pin-required'}
+              disabled={
+                status === 'connecting' ||
+                status === 'receiving' ||
+                status === 'reconnecting' ||
+                status === 'pin-required'
+              }
               className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition-colors hover:border-emerald-600/60 hover:bg-slate-200/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.07]"
             >
               <QrCode className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -1221,7 +1629,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               className={`text-xs font-semibold ${
                 status === 'error'
                   ? 'text-red-600 dark:text-red-400'
-                  : status === 'destroyed'
+                  : status === 'destroyed' || status === 'reconnecting'
                     ? 'text-amber-700 dark:text-amber-300'
                     : status === 'completed' || status === 'receiving' || status === 'connected'
                       ? 'text-emerald-600 dark:text-emerald-400'
@@ -1234,6 +1642,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               {status === 'connected' && 'Connecté — en attente...'}
               {status === 'pin-required' && 'Code PIN requis'}
               {status === 'receiving' && `Réception : ${progress.percent}%`}
+              {status === 'reconnecting' && `Reprise P2P (${progress.percent}%)...`}
               {status === 'completed' && 'Réception terminée'}
               {status === 'destroyed' && 'Session détruite'}
               {status === 'error' && 'Connexion interrompue'}
@@ -1332,13 +1741,27 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
               {status !== 'pin-required' && (
                 <div className="mt-4 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
+                  {isMobile &&
+                    (status === 'receiving' || status === 'reconnecting' || status === 'connected') && (
+                      <div
+                        role="status"
+                        data-testid="mobile-p2p-warning-banner"
+                        className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200"
+                      >
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                        <span>{MOBILE_P2P_WARNING_TEXT}</span>
+                      </div>
+                    )}
+
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium text-slate-800 dark:text-zinc-200">
                       {status === 'completed'
                         ? payloadKind === 'text'
                           ? 'Note / lien reçu'
                           : `${receivedFiles.length} ${receivedFiles.length > 1 ? 'fichiers prêts' : 'fichier prêt'}`
-                        : activeFileName || `Session ${codeInput}`}
+                        : status === 'reconnecting'
+                          ? `Reconnexion automatique (${formatBytes(bytesReceived)} reçus)...`
+                          : activeFileName || `Session ${codeInput}`}
                     </span>
                     <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                       {status === 'completed' ? '100%' : `${progress.percent}%`}
@@ -1352,15 +1775,15 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     />
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                     <span>
                       {totalBytes > 0
                         ? `${progress.formattedTransferred} / ${progress.formattedTotal}`
                         : 'En attente des données...'}
                     </span>
                     <span>
-                      {status === 'receiving'
-                        ? progress.speedLabel
+                      {status === 'receiving' || status === 'reconnecting'
+                        ? `${progress.speedLabel} · ETA ${progress.etaLabel}`
                         : manifestFiles.length > 0 && payloadKind === 'files'
                           ? `${manifestFiles.length} fichier(s)`
                           : ''}

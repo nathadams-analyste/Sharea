@@ -47,13 +47,23 @@ import {
 } from '../utils/transferRules';
 import {
   CloudTransferRecord,
+  MOBILE_P2P_WARNING_TEXT,
   P2PFileMetadata,
+  P2PResumeCursor,
   ProofingReview,
   TransferPayloadKind,
   createChunkRanges,
-  isControlMessage,
+  decodeControlMessage,
+  sendControlMessage,
   summarizeProofingReviews,
 } from '../utils/p2pProtocol';
+import {
+  buildOptimalPeerRtcConfig,
+  computeResumePosition,
+  prioritizeLocalIceCandidatesInSdp,
+  waitForBufferedAmountLow,
+} from '../utils/p2pOptimization';
+import { acquireActiveTransferLocks } from '../utils/transferLocks';
 import { isMetadataStrippableImage, stripImageFileMetadata } from '../utils/exifStripper';
 import { encryptBlobForCloud, encryptChunk, encryptText, generateEncryptionKey } from '../utils/crypto';
 import { createUncompressedZip } from '../utils/zipBundler';
@@ -91,43 +101,13 @@ interface PreparedFile {
   stripped: boolean;
 }
 
-const PEER_ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-];
-
-const MAX_BUFFERED_AMOUNT = 512 * 1024;
 const SUPPORTED_FORMATS = ['HEIC', 'MOV', 'MP4', 'RAW'] as const;
 
-function waitForDataChannelDrain(conn: DataConnection, signal: { cancelled: boolean }): Promise<void> {
-  const dc = (conn as unknown as { dataChannel?: RTCDataChannel }).dataChannel;
-  if (!dc || dc.bufferedAmount <= MAX_BUFFERED_AMOUNT) {
-    return Promise.resolve();
-  }
-
-  return new Promise((resolve) => {
-    const check = () => {
-      if (signal.cancelled || !conn.open || dc.bufferedAmount <= MAX_BUFFERED_AMOUNT / 2) {
-        dc.removeEventListener('bufferedamountlow', check);
-        resolve();
-      }
-    };
-
-    try {
-      dc.bufferedAmountLowThreshold = MAX_BUFFERED_AMOUNT / 2;
-      dc.addEventListener('bufferedamountlow', check);
-    } catch {
-      // Fallback polling
-    }
-
-    const interval = window.setInterval(() => {
-      if (signal.cancelled || !conn.open || dc.bufferedAmount <= MAX_BUFFERED_AMOUNT / 2) {
-        window.clearInterval(interval);
-        dc.removeEventListener('bufferedamountlow', check);
-        resolve();
-      }
-    }, 15);
-  });
+interface HashCheckpoint {
+  fileIndex: number;
+  byteOffset: number;
+  fileState: Uint8Array;
+  batchState: Uint8Array;
 }
 
 function getFileIcon(mimeType: string, ext: string) {
@@ -208,6 +188,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
   const pinInputRef = useRef<HTMLInputElement | null>(null);
   const peerRef = useRef<Peer | null>(null);
   const cancelSignalRef = useRef<{ cancelled: boolean }>({ cancelled: false });
+  const activeConnSignalRef = useRef<{ cancelled: boolean } | null>(null);
+  const hashCheckpointsRef = useRef<HashCheckpoint[]>([]);
   const cloudTimerRef = useRef<number | null>(null);
   const cloudAbortRef = useRef<AbortController | null>(null);
 
@@ -230,11 +212,50 @@ export const SendPanel: React.FC<SendPanelProps> = ({
   const showMobileWarning =
     payloadKind === 'files' && mode === 'p2p' && totalBytes > 3 * 1024 * 1024 * 1024;
   const isTransferActive = p2pStatus !== 'idle' || cloudStatus !== 'idle';
+  const shouldHoldTransferLocks =
+    p2pStatus === 'waiting' ||
+    p2pStatus === 'connected' ||
+    p2pStatus === 'sending' ||
+    cloudStatus === 'uploading';
   const isPinExpanded = pinHovered || pinEnabled;
   const proofingSummary = useMemo(() => summarizeProofingReviews(proofingReviews), [proofingReviews]);
 
+  useEffect(() => {
+    if (!shouldHoldTransferLocks) return;
+    const lockHandle = acquireActiveTransferLocks();
+    return () => {
+      void lockHandle.release();
+    };
+  }, [shouldHoldTransferLocks]);
+
+  useEffect(() => {
+    if (p2pStatus !== 'waiting' && p2pStatus !== 'connected' && p2pStatus !== 'sending') {
+      return;
+    }
+    const handleVisibilityChange = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+      const peer = peerRef.current;
+      if (peer && !peer.destroyed && peer.disconnected) {
+        try {
+          peer.reconnect();
+        } catch {
+          // Ignore if signaling reconnect cannot proceed yet
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [p2pStatus]);
+
   const cleanupActiveSession = useCallback(() => {
     cancelSignalRef.current.cancelled = true;
+    if (activeConnSignalRef.current) {
+      activeConnSignalRef.current.cancelled = true;
+      activeConnSignalRef.current = null;
+    }
+    hashCheckpointsRef.current = [];
     if (peerRef.current) {
       peerRef.current.destroy();
       peerRef.current = null;
@@ -392,13 +413,20 @@ export const SendPanel: React.FC<SendPanelProps> = ({
       filesToSend: PreparedFile[],
       textToSend: string,
       aesKey: CryptoKey | null,
-      signal: { cancelled: boolean }
+      signal: { cancelled: boolean },
+      resumeFrom?: P2PResumeCursor
     ) => {
       if (signal.cancelled || !conn.open) return;
 
+      const isResuming = Boolean(
+        resumeFrom && (resumeFrom.fileIndex > 0 || resumeFrom.byteOffset > 0)
+      );
+
       setP2pStatus('sending');
-      setBytesSent(0);
-      setTransferStartMs(Date.now());
+      if (!isResuming) {
+        setBytesSent(0);
+        setTransferStartMs(Date.now());
+      }
 
       if (kind === 'text') {
         const utf8Bytes = new TextEncoder().encode(textToSend);
@@ -408,14 +436,14 @@ export const SendPanel: React.FC<SendPanelProps> = ({
         if (aesKey) {
           const encryptedCipher = await encryptText(textToSend, aesKey);
           if (signal.cancelled || !conn.open) return;
-          conn.send({
+          sendControlMessage(conn, {
             type: 'text-payload',
             encryptedCipher,
             sha256,
             byteLength: utf8Bytes.byteLength,
           });
         } else {
-          conn.send({
+          sendControlMessage(conn, {
             type: 'text-payload',
             text: textToSend,
             sha256,
@@ -424,7 +452,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
         }
         setBytesSent(utf8Bytes.byteLength);
 
-        conn.send({
+        sendControlMessage(conn, {
           type: 'batch-complete',
           batchSha256: sha256,
         });
@@ -446,29 +474,102 @@ export const SendPanel: React.FC<SendPanelProps> = ({
         lastModified: f.lastModified,
       }));
 
-      const batchHasher = new ChainSha256();
-      let cumulativeSent = 0;
+      const resumePos = computeResumePosition(
+        filesToSend.map((f) => f.size),
+        resumeFrom
+      );
+      const startFileIndex = resumePos.fileIndex;
+      const startFileByteOffset = resumePos.byteOffset;
+      let cumulativeSent = resumePos.completedBytesBefore;
 
-      for (let i = 0; i < filesToSend.length; i++) {
+      if (isResuming) {
+        setBytesSent(cumulativeSent);
+      }
+
+      const batchHasher = new ChainSha256();
+      const firstFileHasher = new ChainSha256();
+
+      // Restore or fast-compute ChainSha256 prefix up to exact resume point
+      if (startFileIndex > 0 || startFileByteOffset > 0) {
+        let bestCheckpoint: HashCheckpoint | null = null;
+        for (const cp of hashCheckpointsRef.current) {
+          if (
+            cp.fileIndex < startFileIndex ||
+            (cp.fileIndex === startFileIndex && cp.byteOffset <= startFileByteOffset)
+          ) {
+            if (
+              !bestCheckpoint ||
+              cp.fileIndex > bestCheckpoint.fileIndex ||
+              (cp.fileIndex === bestCheckpoint.fileIndex &&
+                cp.byteOffset > bestCheckpoint.byteOffset)
+            ) {
+              bestCheckpoint = cp;
+            }
+          }
+        }
+
+        let replayFileIndex = 0;
+        let replayOffset = 0;
+        if (bestCheckpoint) {
+          batchHasher.restoreState(bestCheckpoint.batchState);
+          if (bestCheckpoint.fileIndex === startFileIndex) {
+            firstFileHasher.restoreState(bestCheckpoint.fileState);
+          }
+          replayFileIndex = bestCheckpoint.fileIndex;
+          replayOffset = bestCheckpoint.byteOffset;
+        }
+
+        for (let fi = replayFileIndex; fi <= Math.min(startFileIndex, filesToSend.length - 1); fi++) {
+          if (signal.cancelled || !conn.open) return;
+          const fileItem = filesToSend[fi];
+          const targetEnd = fi < startFileIndex ? fileItem.size : startFileByteOffset;
+          const beginOffset = fi === replayFileIndex ? replayOffset : 0;
+          const fileHasherForReplay = fi === startFileIndex ? firstFileHasher : new ChainSha256();
+          if (fi === replayFileIndex && beginOffset > 0 && bestCheckpoint && fi !== startFileIndex) {
+            fileHasherForReplay.restoreState(bestCheckpoint.fileState);
+          }
+
+          if (beginOffset < targetEnd) {
+            const replayRanges = createChunkRanges(targetEnd, CHUNK_SIZE, beginOffset);
+            for (const { offset, end } of replayRanges) {
+              if (signal.cancelled) return;
+              const slice = await fileItem.blob.slice(offset, end).arrayBuffer();
+              await fileHasherForReplay.update(slice);
+              await batchHasher.update(slice);
+            }
+          }
+        }
+      }
+
+      const dc = (conn as unknown as { dataChannel?: RTCDataChannel }).dataChannel;
+      let lastUiUpdateMs = 0;
+
+      for (let i = startFileIndex; i < filesToSend.length; i++) {
         if (signal.cancelled || !conn.open) return;
 
         const fileItem = filesToSend[i];
         const meta = metadataList[i];
+        const initialOffset = i === startFileIndex ? startFileByteOffset : 0;
         setActiveFileName(meta.name);
 
-        conn.send({
+        sendControlMessage(conn, {
           type: 'file-start',
           fileIndex: i,
           file: meta,
+          resumeByteOffset: initialOffset > 0 ? initialOffset : undefined,
         });
 
-        const fileHasher = new ChainSha256();
-        const ranges = createChunkRanges(fileItem.size, CHUNK_SIZE);
+        const fileHasher = i === startFileIndex && initialOffset > 0 ? firstFileHasher : new ChainSha256();
+        const ranges = createChunkRanges(fileItem.size, CHUNK_SIZE, initialOffset);
 
         for (let r = 0; r < ranges.length; r++) {
           if (signal.cancelled || !conn.open) return;
 
-          await waitForDataChannelDrain(conn, signal);
+          await waitForBufferedAmountLow(
+            dc,
+            () => signal.cancelled,
+            () => conn.open
+          );
           if (signal.cancelled || !conn.open) return;
 
           const { offset, end } = ranges[r];
@@ -476,30 +577,56 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           await fileHasher.update(plainBuffer);
           await batchHasher.update(plainBuffer);
 
+          // Store lightweight 32-byte resume checkpoint every 16 chunks (~1 MiB)
+          if ((r & 15) === 15) {
+            hashCheckpointsRef.current.push({
+              fileIndex: i,
+              byteOffset: end,
+              fileState: fileHasher.cloneState(),
+              batchState: batchHasher.cloneState(),
+            });
+            if (hashCheckpointsRef.current.length > 512) {
+              hashCheckpointsRef.current.splice(0, 128);
+            }
+          }
+
           const wireBuffer = aesKey ? await encryptChunk(plainBuffer, aesKey) : plainBuffer;
           if (signal.cancelled || !conn.open) return;
 
           conn.send(wireBuffer);
 
           cumulativeSent += plainBuffer.byteLength;
-          setBytesSent(cumulativeSent);
+          const now = Date.now();
+          if (now - lastUiUpdateMs >= 75 || r === ranges.length - 1) {
+            lastUiUpdateMs = now;
+            setBytesSent(cumulativeSent);
+          }
         }
 
+        // Save file boundary checkpoint
+        hashCheckpointsRef.current.push({
+          fileIndex: i + 1,
+          byteOffset: 0,
+          fileState: new Uint8Array(32),
+          batchState: batchHasher.cloneState(),
+        });
+
         const fileSha256 = await fileHasher.digestHex();
-        conn.send({
+        sendControlMessage(conn, {
           type: 'file-end',
           fileIndex: i,
-          totalChunks: ranges.length,
+          totalChunks: createChunkRanges(fileItem.size, CHUNK_SIZE).length,
           sha256: fileSha256,
         });
       }
 
       if (!signal.cancelled && conn.open) {
         const batchSha256 = await batchHasher.digestHex();
-        conn.send({
+        sendControlMessage(conn, {
           type: 'batch-complete',
           batchSha256,
         });
+        setBytesSent(filesToSend.reduce((acc, f) => acc + f.size, 0));
         setVerifiedSha256(batchSha256);
         setP2pStatus('completed');
         setActiveFileName('');
@@ -524,8 +651,8 @@ export const SendPanel: React.FC<SendPanelProps> = ({
       attempt = 0
     ) => {
       cleanupActiveSession();
-      const signal = { cancelled: false };
-      cancelSignalRef.current = signal;
+      const sessionSignal = { cancelled: false };
+      cancelSignalRef.current = sessionSignal;
 
       const code = generateShortCode(6);
       setPeerCode(code);
@@ -546,6 +673,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
       const snapshotRequiresPin = pinEnabled;
       const snapshotPin = pinCode;
       const snapshotSelfDestruct = selfDestruct;
+      let sessionCompleted = false;
 
       const metadataList: P2PFileMetadata[] =
         snapshotKind === 'files'
@@ -566,12 +694,12 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
       const peer = new Peer(toPeerId(code), {
         debug: 0,
-        config: { iceServers: PEER_ICE_SERVERS },
+        config: buildOptimalPeerRtcConfig(),
       });
       peerRef.current = peer;
 
       peer.on('error', (err) => {
-        if (signal.cancelled) return;
+        if (sessionSignal.cancelled) return;
         const errType = (err as { type?: string }).type;
         if (errType === 'unavailable-id' && attempt < 3) {
           startP2PSession(preparedFiles, preparedTotalBytes, exifWasStripped, aesKey, keyBase64Url, attempt + 1);
@@ -586,25 +714,54 @@ export const SendPanel: React.FC<SendPanelProps> = ({
       });
 
       peer.on('connection', (conn) => {
-        if (signal.cancelled) {
+        if (sessionSignal.cancelled) {
           conn.close();
           return;
         }
 
+        // Prioritize local LAN/Wi-Fi ICE host candidates on SDP answer
+        (conn.options as { sdpTransform?: (sdp: string) => string }).sdpTransform =
+          prioritizeLocalIceCandidatesInSdp;
+
+        // Cancel any previous interrupted connection's streaming loop cleanly
+        if (activeConnSignalRef.current) {
+          activeConnSignalRef.current.cancelled = true;
+        }
+        const connSignal = { cancelled: false };
+        activeConnSignalRef.current = connSignal;
+
+        const isCancelled = () => sessionSignal.cancelled || connSignal.cancelled;
+
         let transferStarted = false;
         let pinUnlocked = !snapshotRequiresPin;
 
-        const beginTransfer = () => {
-          if (transferStarted || !pinUnlocked || signal.cancelled) return;
+        const beginTransfer = (resumeFrom?: P2PResumeCursor) => {
+          if (transferStarted || !pinUnlocked || isCancelled()) return;
           transferStarted = true;
-          void streamPayloadOverPeer(conn, snapshotKind, preparedFiles, snapshotText, aesKey, signal);
+          void streamPayloadOverPeer(
+            conn,
+            snapshotKind,
+            preparedFiles,
+            snapshotText,
+            aesKey,
+            {
+              get cancelled() {
+                return isCancelled();
+              },
+            },
+            resumeFrom
+          ).then(() => {
+            if (!isCancelled() && conn.open) {
+              sessionCompleted = true;
+            }
+          });
         };
 
         conn.on('open', () => {
-          if (signal.cancelled) return;
+          if (isCancelled()) return;
           setP2pStatus('connected');
 
-          conn.send({
+          sendControlMessage(conn, {
             type: 'manifest',
             kind: snapshotKind,
             senderOs: localOs,
@@ -618,8 +775,9 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           });
         });
 
-        conn.on('data', (payload) => {
-          if (!isControlMessage(payload)) return;
+        conn.on('data', (rawPayload) => {
+          const payload = decodeControlMessage(rawPayload);
+          if (!payload) return;
 
           if (payload.type === 'receiver-hello') {
             setReceiverOs(payload.receiverOs);
@@ -629,13 +787,13 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           if (payload.type === 'pin-verify') {
             if (!snapshotRequiresPin || payload.pin.trim() === snapshotPin) {
               pinUnlocked = true;
-              conn.send({
+              sendControlMessage(conn, {
                 type: 'pin-result',
                 ok: true,
                 encryptionKey: keyBase64Url ?? undefined,
               });
             } else {
-              conn.send({
+              sendControlMessage(conn, {
                 type: 'pin-result',
                 ok: false,
                 message: 'Code PIN incorrect. Vérifiez les 4 chiffres affichés chez l’émetteur.',
@@ -645,7 +803,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           }
 
           if (payload.type === 'receiver-ready') {
-            beginTransfer();
+            beginTransfer(payload.resumeFrom);
             return;
           }
 
@@ -655,6 +813,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           }
 
           if (payload.type === 'download-confirmed' && snapshotSelfDestruct) {
+            sessionCompleted = true;
             cleanupActiveSession();
             setPeerCode('');
             setP2pStatus('destroyed');
@@ -662,9 +821,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
         });
 
         conn.on('close', () => {
-          if (!signal.cancelled && !transferStarted) {
+          connSignal.cancelled = true;
+          if (!sessionSignal.cancelled && !sessionCompleted) {
+            // Keep Peer session alive so mobile receiver can reconnect & resume at byteOffset
             setP2pStatus('waiting');
-            setReceiverOs(null);
           }
         });
       });
@@ -1684,6 +1844,17 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
               {(p2pStatus === 'sending' || p2pStatus === 'completed') && (
                 <div className="mt-5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
+                  {isMobile && p2pStatus === 'sending' && (
+                    <div
+                      role="status"
+                      data-testid="mobile-p2p-warning-banner"
+                      className="mb-3 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-950 shadow-sm dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200"
+                    >
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <span>{MOBILE_P2P_WARNING_TEXT}</span>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate font-medium text-slate-800 dark:text-zinc-200">
                       {p2pStatus === 'completed'
@@ -1704,13 +1875,17 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                     />
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                     <span>
                       {p2pStatus === 'completed'
                         ? `${formatBytes(effectiveTotal)} / ${formatBytes(effectiveTotal)}`
                         : `${p2pProgress.formattedTransferred} / ${p2pProgress.formattedTotal}`}
                     </span>
-                    <span>{p2pStatus === 'sending' ? p2pProgress.speedLabel : '100 % brut'}</span>
+                    <span>
+                      {p2pStatus === 'sending'
+                        ? `${p2pProgress.speedLabel} · ETA ${p2pProgress.etaLabel}`
+                        : '100 % brut'}
+                    </span>
                   </div>
 
                   {p2pStatus === 'completed' && verifiedSha256 && (
@@ -1831,7 +2006,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-700 dark:text-zinc-400 tabular-nums">
                 <span>
                   {cloudStatus === 'ready'
                     ? `${formatBytes(effectiveTotal)} / ${formatBytes(effectiveTotal)}`
@@ -1839,7 +2014,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 </span>
                 <span>
                   {cloudStatus === 'uploading'
-                    ? cloudProgress.speedLabel
+                    ? `${cloudProgress.speedLabel} · ETA ${cloudProgress.etaLabel}`
                     : selfDestruct
                       ? 'Auto-destruction après lecture'
                       : 'Expire dans 24h'}

@@ -5,20 +5,28 @@ import {
   assembleOriginalBlob,
   buildDemoCloudLink,
   createChunkRanges,
+  decodeControlMessage,
   isControlMessage,
+  sendControlMessage,
   summarizeProofingReviews,
   toArrayBuffer,
 } from './p2pProtocol';
 import { CHUNK_SIZE } from './transferRules';
 import { createUncompressedZip } from './zipBundler';
 
-test('createChunkRanges splits binary files into exact 64 Ko chunks', () => {
+test('createChunkRanges splits binary files into exact 64 Ko chunks and supports resume startOffset', () => {
   const fileSize = CHUNK_SIZE * 2 + 1234;
   const ranges = createChunkRanges(fileSize);
   assert.equal(ranges.length, 3);
   assert.deepEqual(ranges[0], { offset: 0, end: 65536 });
   assert.deepEqual(ranges[1], { offset: 65536, end: 131072 });
   assert.deepEqual(ranges[2], { offset: 131072, end: 132306 });
+
+  const resumedRanges = createChunkRanges(fileSize, CHUNK_SIZE, CHUNK_SIZE);
+  assert.equal(resumedRanges.length, 2);
+  assert.deepEqual(resumedRanges[0], { offset: 65536, end: 131072 });
+  assert.deepEqual(resumedRanges[1], { offset: 131072, end: 132306 });
+  assert.deepEqual(createChunkRanges(fileSize, CHUNK_SIZE, fileSize), []);
 });
 
 test('isControlMessage distinguishes control payloads (including PIN/OS/text/proofing/selfDestruct) from binary frames', () => {
@@ -100,4 +108,28 @@ test('buildDemoCloudLink generates a 24h demo link with expiry and #key URL frag
   assert.equal(record.totalBytes, 1024);
   assert.equal(record.fileCount, 1);
   assert.equal(record.expiresAtIso, '2026-11-26T10:00:00.000Z');
+});
+
+test('sendControlMessage and decodeControlMessage roundtrip raw JSON strings including resumeFrom offset', () => {
+  const sent: unknown[] = [];
+  const rawConn = {
+    open: true,
+    serialization: 'raw',
+    send(data: unknown) {
+      sent.push(data);
+    },
+  };
+
+  sendControlMessage(rawConn, {
+    type: 'receiver-ready',
+    resumeFrom: { fileIndex: 1, byteOffset: 655360 },
+  });
+
+  assert.equal(typeof sent[0], 'string');
+  const decoded = decodeControlMessage(sent[0]);
+  assert.deepEqual(decoded, {
+    type: 'receiver-ready',
+    resumeFrom: { fileIndex: 1, byteOffset: 655360 },
+  });
+  assert.equal(decodeControlMessage(new ArrayBuffer(16)), null);
 });

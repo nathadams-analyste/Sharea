@@ -15,6 +15,8 @@ export const HERO_DEVICE_PAIRS: readonly DevicePair[] = [
 ];
 
 export const CHUNK_SIZE = 65536; // 64 Ko exact binary chunk size
+export const P2P_BUFFERED_LOW_THRESHOLD = 256 * 1024; // 256 Ko DataChannel drain threshold
+export const P2P_BUFFERED_HIGH_WATER = 1024 * 1024; // 1 Mo max buffered amount ceiling
 
 export const KB = 1024;
 export const MB = 1024 * 1024;
@@ -233,6 +235,25 @@ export interface ProgressMetrics {
   formattedTransferred: string;
   formattedTotal: string;
   speedLabel: string;
+  etaSeconds: number | null;
+  etaLabel: string;
+}
+
+export function formatEtaDuration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) {
+    return '—';
+  }
+  const rounded = Math.max(0, Math.round(seconds));
+  if (rounded === 0) return '< 1 s';
+  if (rounded < 60) return `~${rounded} s`;
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  if (mins < 60) {
+    return secs > 0 ? `~${mins} min ${secs} s` : `~${mins} min`;
+  }
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return remMins > 0 ? `~${hours} h ${remMins} min` : `~${hours} h`;
 }
 
 export function computeProgressMetrics(
@@ -254,11 +275,19 @@ export function computeProgressMetrics(
     }
   }
 
+  const remainingBytes = Math.max(0, totalBytes - clampedTransferred);
+  let etaSeconds: number | null = null;
+  if (bytesPerSecond > 0 && totalBytes > 0) {
+    etaSeconds = remainingBytes / bytesPerSecond;
+  }
+
   return {
     percent,
     formattedTransferred: formatBytes(clampedTransferred),
     formattedTotal: formatBytes(totalBytes),
     speedLabel,
+    etaSeconds,
+    etaLabel: remainingBytes === 0 && totalBytes > 0 ? '0 s' : formatEtaDuration(etaSeconds),
   };
 }
 
@@ -283,6 +312,16 @@ export async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
  */
 export class ChainSha256 {
   private currentState: Uint8Array = new Uint8Array(32);
+
+  cloneState(): Uint8Array {
+    return new Uint8Array(this.currentState);
+  }
+
+  restoreState(state: Uint8Array): void {
+    const copy = new Uint8Array(32);
+    copy.set(state.subarray(0, 32));
+    this.currentState = copy;
+  }
 
   async update(chunk: ArrayBuffer): Promise<void> {
     const chunkView = new Uint8Array(chunk);

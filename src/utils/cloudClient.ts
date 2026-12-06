@@ -448,3 +448,182 @@ export function downloadCloudBlobWithProgress(
     xhr.send();
   });
 }
+
+export const CLOUD_STREAM_BROADCAST_CHANNEL = 'sharea-cloud-downloads';
+
+export interface CloudStreamTicketInput {
+  streamId: string;
+  mode: 'r2' | 'simulation';
+  downloadUrl?: string;
+  encryptedBlob?: Blob;
+  fileName: string;
+  mimeType: string;
+  originalSize: number | null;
+  keyBase64Url: string | null;
+}
+
+export type CloudStreamEvent =
+  | {
+      type: 'CLOUD_STREAM_PROGRESS';
+      streamId: string;
+      loadedBytes: number;
+      totalBytes: number;
+    }
+  | {
+      type: 'CLOUD_STREAM_COMPLETE';
+      streamId: string;
+      bytesDecrypted: number;
+      sha256: string;
+    }
+  | {
+      type: 'CLOUD_STREAM_ERROR';
+      streamId: string;
+      message: string;
+    };
+
+async function waitForControllingServiceWorker(timeoutMs = 2500): Promise<ServiceWorker | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+
+  if (navigator.serviceWorker.controller) {
+    return navigator.serviceWorker.controller;
+  }
+
+  try {
+    await navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+
+    const readyPromise = navigator.serviceWorker.ready.then((reg) => {
+      if (navigator.serviceWorker.controller) {
+        return navigator.serviceWorker.controller;
+      }
+      if (!reg.active) return null;
+
+      return new Promise<ServiceWorker | null>((resolve) => {
+        const onControllerChange = () => {
+          navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+          resolve(navigator.serviceWorker.controller || reg.active);
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+        window.setTimeout(() => {
+          navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+          resolve(navigator.serviceWorker.controller);
+        }, 600);
+      });
+    });
+
+    const timeoutPromise = new Promise<null>((resolve) => {
+      window.setTimeout(() => resolve(null), timeoutMs);
+    });
+
+    return await Promise.race([readyPromise, timeoutPromise]);
+  } catch {
+    return null;
+  }
+}
+
+export async function registerCloudStreamDownload(
+  ticket: CloudStreamTicketInput
+): Promise<{ streamUrl: string } | null> {
+  const sw = await waitForControllingServiceWorker();
+  if (!sw) return null;
+
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = window.setTimeout(() => {
+      resolve(null);
+    }, 2000);
+
+    channel.port1.onmessage = (event) => {
+      window.clearTimeout(timer);
+      const data = event.data as { ok?: boolean; streamUrl?: string } | undefined;
+      if (data?.ok && typeof data.streamUrl === 'string') {
+        resolve({ streamUrl: data.streamUrl });
+      } else {
+        resolve(null);
+      }
+    };
+
+    try {
+      sw.postMessage(
+        {
+          type: 'REGISTER_CLOUD_STREAM',
+          payload: ticket,
+        },
+        [channel.port2]
+      );
+    } catch {
+      window.clearTimeout(timer);
+      resolve(null);
+    }
+  });
+}
+
+export function subscribeCloudStreamEvents(
+  streamId: string,
+  handlers: {
+    onProgress?: (loadedBytes: number, totalBytes: number) => void;
+    onComplete?: (bytesDecrypted: number, sha256: string) => void;
+    onError?: (message: string) => void;
+  }
+): () => void {
+  let finished = false;
+  let lastProgressBytes = -1;
+
+  const dispatch = (data: unknown) => {
+    if (!data || typeof data !== 'object') return;
+    const msg = data as Partial<CloudStreamEvent>;
+    if (msg.streamId !== streamId) return;
+
+    if (msg.type === 'CLOUD_STREAM_PROGRESS' && !finished) {
+      const loaded = typeof msg.loadedBytes === 'number' ? msg.loadedBytes : 0;
+      const total = typeof msg.totalBytes === 'number' ? msg.totalBytes : 0;
+      if (loaded > lastProgressBytes) {
+        lastProgressBytes = loaded;
+        handlers.onProgress?.(loaded, total);
+      }
+    } else if (msg.type === 'CLOUD_STREAM_COMPLETE' && !finished) {
+      finished = true;
+      handlers.onComplete?.(
+        typeof msg.bytesDecrypted === 'number' ? msg.bytesDecrypted : 0,
+        typeof msg.sha256 === 'string' ? msg.sha256 : ''
+      );
+    } else if (msg.type === 'CLOUD_STREAM_ERROR' && !finished) {
+      finished = true;
+      handlers.onError?.(
+        typeof msg.message === 'string'
+          ? msg.message
+          : 'Erreur lors du streaming Cloud.'
+      );
+    }
+  };
+
+  let bc: BroadcastChannel | null = null;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(CLOUD_STREAM_BROADCAST_CHANNEL);
+      bc.onmessage = (event) => dispatch(event.data);
+    } catch {
+      bc = null;
+    }
+  }
+
+  const onSwMessage = (event: MessageEvent) => {
+    dispatch(event.data);
+  };
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+  }
+
+  return () => {
+    if (bc) {
+      bc.close();
+      bc = null;
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage);
+    }
+  };
+}
+

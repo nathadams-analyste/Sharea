@@ -5,12 +5,15 @@ import {
   ChainSha256,
   GB,
   MB,
+  P2P_BUFFERED_HIGH_WATER,
+  P2P_BUFFERED_LOW_THRESHOLD,
   buildShareUrl,
   computeProgressMetrics,
   computeSha256Hex,
   detectDeviceOS,
   extractCodeFromInput,
   formatBytes,
+  formatEtaDuration,
   formatShortHash,
   generatePinCode,
   generateShortCode,
@@ -134,10 +137,41 @@ test('validateModeSwitch blocks switching to Cloud 24h when existing selection e
   assert.equal(backToP2P.mobileWarning, false);
 });
 
-test('computeProgressMetrics calculates percentage and transfer speed', () => {
+test('P2P DataChannel buffer thresholds match 256 Ko low threshold and 1 Mo ceiling', () => {
+  assert.equal(P2P_BUFFERED_LOW_THRESHOLD, 256 * 1024);
+  assert.equal(P2P_BUFFERED_HIGH_WATER, 1024 * 1024);
+});
+
+test('computeProgressMetrics calculates percentage, transfer speed, and ETA', () => {
   const metrics = computeProgressMetrics(50 * MB, 100 * MB, 2000);
   assert.equal(metrics.percent, 50);
   assert.equal(metrics.formattedTransferred, '50.00 Mo');
   assert.equal(metrics.formattedTotal, '100.00 Mo');
   assert.equal(metrics.speedLabel, '25.0 Mo/s');
+  assert.equal(metrics.etaSeconds, 2);
+  assert.equal(metrics.etaLabel, '~2 s');
+
+  assert.equal(formatEtaDuration(null), '—');
+  assert.equal(formatEtaDuration(125), '~2 min 5 s');
+  assert.equal(formatEtaDuration(3660), '~1 h 1 min');
 });
+
+test('ChainSha256 cloneState and restoreState resume deterministic hashing from checkpoint', async () => {
+  const part1 = new Uint8Array([10, 20, 30, 40]).buffer;
+  const part2 = new Uint8Array([50, 60, 70, 80]).buffer;
+  const part3 = new Uint8Array([90, 100]).buffer;
+
+  const fullChain = new ChainSha256();
+  await fullChain.update(part1);
+  const checkpoint = fullChain.cloneState();
+  await fullChain.update(part2);
+  await fullChain.update(part3);
+  const expectedDigest = await fullChain.digestHex();
+
+  const resumedChain = new ChainSha256();
+  resumedChain.restoreState(checkpoint);
+  await resumedChain.update(part2);
+  await resumedChain.update(part3);
+  assert.equal(await resumedChain.digestHex(), expectedDigest);
+});
+

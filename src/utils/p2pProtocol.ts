@@ -16,6 +16,14 @@ export interface ProofingReview {
   comment: string;
 }
 
+export const MOBILE_P2P_WARNING_TEXT =
+  "Transfert P2P en cours — Gardez Sharea ouvert à l'écran jusqu'à 100 % (ou utilisez Lien Cloud 24h pour télécharger en arrière-plan)";
+
+export interface P2PResumeCursor {
+  fileIndex: number;
+  byteOffset: number;
+}
+
 export type P2PControlMessage =
   | {
       type: 'receiver-hello';
@@ -45,6 +53,7 @@ export type P2PControlMessage =
     }
   | {
       type: 'receiver-ready';
+      resumeFrom?: P2PResumeCursor;
     }
   | {
       type: 'text-payload';
@@ -57,6 +66,7 @@ export type P2PControlMessage =
       type: 'file-start';
       fileIndex: number;
       file: P2PFileMetadata;
+      resumeByteOffset?: number;
     }
   | {
       type: 'file-end';
@@ -105,6 +115,32 @@ export function isControlMessage(payload: unknown): payload is P2PControlMessage
   );
 }
 
+export function decodeControlMessage(payload: unknown): P2PControlMessage | null {
+  if (typeof payload === 'string') {
+    const trimmed = payload.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      return isControlMessage(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return isControlMessage(payload) ? payload : null;
+}
+
+export function sendControlMessage(
+  conn: { open?: boolean; serialization?: string; send: (data: unknown) => unknown },
+  message: P2PControlMessage
+): void {
+  if (!conn.open) return;
+  if (conn.serialization === 'raw' || conn.serialization === 'none') {
+    conn.send(JSON.stringify(message));
+  } else {
+    conn.send(message);
+  }
+}
+
 export function summarizeProofingReviews(reviews: readonly ProofingReview[]): {
   approvedCount: number;
   commentCount: number;
@@ -143,10 +179,15 @@ export function toArrayBuffer(payload: unknown): ArrayBuffer | null {
   return null;
 }
 
-export function createChunkRanges(fileSize: number, chunkSize = CHUNK_SIZE): ChunkSliceRange[] {
-  if (fileSize <= 0) return [];
+export function createChunkRanges(
+  fileSize: number,
+  chunkSize = CHUNK_SIZE,
+  startOffset = 0
+): ChunkSliceRange[] {
+  if (fileSize <= 0 || startOffset >= fileSize) return [];
+  const clampedStart = Math.max(0, startOffset);
   const ranges: ChunkSliceRange[] = [];
-  for (let offset = 0; offset < fileSize; offset += chunkSize) {
+  for (let offset = clampedStart; offset < fileSize; offset += chunkSize) {
     ranges.push({
       offset,
       end: Math.min(offset + chunkSize, fileSize),
