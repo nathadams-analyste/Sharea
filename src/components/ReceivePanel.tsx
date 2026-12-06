@@ -40,7 +40,6 @@ import {
 import {
   MOBILE_P2P_WARNING_TEXT,
   P2PFileMetadata,
-  P2PResumeCursor,
   ProofingReview,
   TransferPayloadKind,
   assembleOriginalBlob,
@@ -49,7 +48,7 @@ import {
   shouldShowMobileP2PWarning,
   toArrayBuffer,
 } from '../utils/p2pProtocol';
-import { buildOptimalPeerRtcConfig } from '../utils/p2pOptimization';
+import { configureDataChannelBinaryType } from '../utils/p2pOptimization';
 import { acquireActiveTransferLocks } from '../utils/transferLocks';
 import { createUncompressedZip } from '../utils/zipBundler';
 import {
@@ -81,7 +80,6 @@ type ReceiveStatus =
   | 'connected'
   | 'pin-required'
   | 'receiving'
-  | 'reconnecting'
   | 'completed'
   | 'destroyed'
   | 'error';
@@ -105,8 +103,6 @@ interface ReceivePanelProps {
   initialEncryptionKey?: string | null;
   onP2pSessionConnectedChange?: (connected: boolean) => void;
 }
-
-const MAX_P2P_RESUME_ATTEMPTS = 10;
 
 function triggerBrowserDownload(objectUrl: string, filename: string) {
   const anchor = document.createElement('a');
@@ -238,9 +234,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const objectUrlsRef = useRef<string[]>([]);
   const autoConnectTriggeredRef = useRef<boolean>(false);
   const p2pSessionTokenRef = useRef<number>(0);
-  const reconnectTimerRef = useRef<number | null>(null);
-  const resumeAttemptsRef = useRef<number>(0);
-  const activeTargetCodeRef = useRef<string>('');
   const statusRef = useRef<ReceiveStatus>('idle');
   statusRef.current = status;
 
@@ -249,7 +242,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     (status === 'connected' ||
       status === 'pin-required' ||
       status === 'receiving' ||
-      status === 'reconnecting' ||
       status === 'completed' ||
       status === 'destroyed');
 
@@ -264,13 +256,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   }, [onP2pSessionConnectedChange]);
 
   const shouldHoldTransferLocks =
-    status === 'connecting' ||
-    status === 'connected' ||
-    status === 'pin-required' ||
-    status === 'receiving' ||
-    status === 'reconnecting' ||
-    cloudStatus === 'downloading' ||
-    cloudStatus === 'decrypting';
+    cloudStatus === 'downloading' || cloudStatus === 'decrypting';
 
   useEffect(() => {
     if (!shouldHoldTransferLocks) return;
@@ -282,10 +268,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
   const cleanupPeer = useCallback(() => {
     p2pSessionTokenRef.current += 1;
-    if (reconnectTimerRef.current !== null) {
-      window.clearTimeout(reconnectTimerRef.current);
-      reconnectTimerRef.current = null;
-    }
     if (peerRef.current) {
       peerRef.current.destroy();
       peerRef.current = null;
@@ -712,11 +694,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   };
 
   const openPeerConnection = useCallback(
-    (normalized: string, resumeCursor?: P2PResumeCursor) => {
-      if (reconnectTimerRef.current !== null) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
-      }
+    (normalized: string) => {
       if (peerRef.current) {
         peerRef.current.destroy();
         peerRef.current = null;
@@ -726,14 +704,41 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       const sessionToken = p2pSessionTokenRef.current;
       const peer = new Peer({
         debug: 0,
-        config: buildOptimalPeerRtcConfig(),
       });
       peerRef.current = peer;
 
       let connectionOpened = false;
       let sessionTerminated = false;
 
-      const scheduleAutoResume = (reasonMessage: string) => {
+      const finalizeActiveFile = async () => {
+        const active = activeMetaRef.current;
+        if (!active) return;
+        const { meta, index } = active;
+        const rawBlob = assembleOriginalBlob(activeChunksRef.current, meta.mimeType);
+        const fileSha256 = await fileHasherRef.current.digestHex();
+        const objectUrl = URL.createObjectURL(rawBlob);
+        objectUrlsRef.current.push(objectUrl);
+
+        const item: ReceivedFileItem = {
+          id: `${meta.name}-${index}-${Date.now()}`,
+          fileIndex: index,
+          name: meta.name,
+          mimeType: meta.mimeType,
+          size: rawBlob.size,
+          blob: rawBlob,
+          objectUrl,
+          sha256: fileSha256,
+        };
+
+        receivedListRef.current = [...receivedListRef.current, item];
+        setReceivedFiles(receivedListRef.current);
+
+        activeChunksRef.current = [];
+        activeFileBytesReceivedRef.current = 0;
+        activeMetaRef.current = null;
+      };
+
+      const failConnection = (reasonMessage: string) => {
         if (sessionToken !== p2pSessionTokenRef.current || sessionTerminated) return;
         const currentStatus = statusRef.current;
         if (
@@ -744,58 +749,18 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
         ) {
           return;
         }
-
-        // Only auto-resume if transfer already started or was connected/receiving
-        const canResume =
-          receivedListRef.current.length > 0 ||
-          activeFileBytesReceivedRef.current > 0 ||
-          currentStatus === 'receiving' ||
-          currentStatus === 'reconnecting';
-
-        if (!canResume) {
-          setStatus('error');
-          setErrorMessage(reasonMessage);
-          return;
-        }
-
-        if (resumeAttemptsRef.current >= MAX_P2P_RESUME_ATTEMPTS) {
-          setStatus('error');
-          setErrorMessage(
-            "La connexion avec l'émetteur n'a pas pu reprendre après plusieurs tentatives."
-          );
-          return;
-        }
-
-        setStatus('reconnecting');
-        const nextCursor: P2PResumeCursor = {
-          fileIndex: receivedListRef.current.length,
-          byteOffset: activeFileBytesReceivedRef.current,
-        };
-
-        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
-          // Wait until user brings Sharea back to foreground, then reconnect immediately
-          return;
-        }
-
-        const delayMs = Math.min(4000, 700 + resumeAttemptsRef.current * 500);
-        resumeAttemptsRef.current += 1;
-        reconnectTimerRef.current = window.setTimeout(() => {
-          if (sessionToken !== p2pSessionTokenRef.current) return;
-          openPeerConnection(normalized, nextCursor);
-        }, delayMs);
+        sessionTerminated = true;
+        setStatus('error');
+        setErrorMessage(reasonMessage);
       };
 
       const connectionTimeout = window.setTimeout(() => {
         if (!connectionOpened && sessionToken === p2pSessionTokenRef.current) {
-          if (resumeCursor && (resumeCursor.fileIndex > 0 || resumeCursor.byteOffset > 0)) {
-            scheduleAutoResume(`Impossible de joindre l'émetteur (${normalized}).`);
-          } else {
-            setStatus('error');
-            setErrorMessage(
-              `Impossible de joindre l'émetteur (${normalized}). Vérifiez que la session d'envoi est active.`
-            );
-            cleanupPeer();
-          }
+          setStatus('error');
+          setErrorMessage(
+            `Impossible de joindre l'émetteur (${normalized}). Vérifiez que la session d'envoi est active.`
+          );
+          cleanupPeer();
         }
       }, 15000);
 
@@ -808,42 +773,21 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
         const conn = peer.connect(toPeerId(normalized), connectOpts);
         activeConnRef.current = conn;
+        configureDataChannelBinaryType((conn as unknown as { dataChannel?: RTCDataChannel }).dataChannel);
 
         let dataQueue: Promise<void> = Promise.resolve();
-        let manifestReceived = false;
-        let readyRetryTimer: number | null = null;
-
-        const buildResumeCursorPayload = (): P2PResumeCursor | undefined =>
-          receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
-            ? {
-                fileIndex: receivedListRef.current.length,
-                byteOffset: activeFileBytesReceivedRef.current,
-              }
-            : resumeCursor;
 
         conn.on('open', () => {
           if (sessionToken !== p2pSessionTokenRef.current) return;
           connectionOpened = true;
-          resumeAttemptsRef.current = 0;
           window.clearTimeout(connectionTimeout);
-          setStatus(resumeCursor ? 'receiving' : 'connected');
+          configureDataChannelBinaryType((conn as unknown as { dataChannel?: RTCDataChannel }).dataChannel);
+          setStatus('connected');
 
-          const initialResume = buildResumeCursorPayload();
           sendControlMessage(conn, {
-            type: 'receiver-ready',
+            type: 'receiver-hello',
             receiverOs: localOs,
-            resumeFrom: initialResume,
           });
-
-          readyRetryTimer = window.setTimeout(() => {
-            if (!manifestReceived && conn.open && sessionToken === p2pSessionTokenRef.current) {
-              sendControlMessage(conn, {
-                type: 'receiver-ready',
-                receiverOs: localOs,
-                resumeFrom: buildResumeCursorPayload(),
-              });
-            }
-          }, 1500);
         });
 
         conn.on('data', (rawPayload) => {
@@ -852,25 +796,33 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
             const payload = decodeControlMessage(rawPayload);
             if (payload) {
-              if (payload.type === 'manifest') {
-                manifestReceived = true;
-                if (readyRetryTimer !== null) {
-                  window.clearTimeout(readyRetryTimer);
-                  readyRetryTimer = null;
+              if (payload.type === 'meta') {
+                if (payload.senderOs) setSenderOs(payload.senderOs);
+                if (payload.kind) setPayloadKind(payload.kind);
+                if (typeof payload.zipBundled === 'boolean') {
+                  setZipBundled(payload.zipBundled);
+                  zipBundledRef.current = payload.zipBundled;
                 }
-                setSenderOs(payload.senderOs);
-                setPayloadKind(payload.kind);
-                setZipBundled(payload.zipBundled);
-                zipBundledRef.current = payload.zipBundled;
-                setSelfDestruct(Boolean(payload.selfDestruct));
-                selfDestructRef.current = Boolean(payload.selfDestruct);
-                encryptedSessionRef.current = Boolean(payload.encrypted);
-                setExifStripped(Boolean(payload.exifStripped));
-                setManifestFiles(payload.files);
-                setTotalBytes(payload.totalBytes);
-                if (!resumeCursor) {
-                  setStartTimeMs(Date.now());
+                if (typeof payload.selfDestruct === 'boolean') {
+                  setSelfDestruct(payload.selfDestruct);
+                  selfDestructRef.current = payload.selfDestruct;
                 }
+                if (typeof payload.encrypted === 'boolean') {
+                  encryptedSessionRef.current = payload.encrypted;
+                }
+                if (typeof payload.exifStripped === 'boolean') {
+                  setExifStripped(payload.exifStripped);
+                }
+                if (payload.files) {
+                  setManifestFiles(payload.files);
+                }
+                if (typeof payload.totalBytes === 'number') {
+                  setTotalBytes(payload.totalBytes);
+                } else if ((payload.fileIndex ?? 0) === 0) {
+                  setTotalBytes(payload.size);
+                }
+
+                setStartTimeMs((prev) => (prev > 0 ? prev : Date.now()));
 
                 if (payload.encrypted && !aesKeyRef.current && urlKeyRef.current) {
                   try {
@@ -879,6 +831,20 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     aesKeyRef.current = null;
                   }
                 }
+
+                activeChunksRef.current = [];
+                activeFileBytesReceivedRef.current = 0;
+                activeMetaRef.current = {
+                  index: payload.fileIndex ?? receivedListRef.current.length,
+                  meta: {
+                    name: payload.name,
+                    mimeType: payload.mimeType || 'application/octet-stream',
+                    size: payload.size,
+                    lastModified: payload.lastModified ?? Date.now(),
+                  },
+                };
+                fileHasherRef.current = new ChainSha256();
+                setActiveFileName(payload.name);
 
                 if (payload.requiresPin && !pinVerifiedRef.current) {
                   setStatus('pin-required');
@@ -901,17 +867,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                   }
                   setPinError(null);
                   setStatus('receiving');
-                  const resumePayload: P2PResumeCursor | undefined =
-                    receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
-                      ? {
-                          fileIndex: receivedListRef.current.length,
-                          byteOffset: activeFileBytesReceivedRef.current,
-                        }
-                      : undefined;
-                  sendControlMessage(conn, {
-                    type: 'receiver-ready',
-                    resumeFrom: resumePayload,
-                  });
                 } else {
                   setPinError(payload.message || 'Code PIN invalide.');
                 }
@@ -931,6 +886,9 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 }
                 const utf8 = new TextEncoder().encode(resolvedText);
                 const localHash = await computeSha256Hex(utf8.buffer);
+                activeChunksRef.current = [];
+                activeFileBytesReceivedRef.current = 0;
+                activeMetaRef.current = null;
                 setReceivedText(resolvedText);
                 totalBytesReceivedRef.current = payload.byteLength;
                 setBytesReceived(payload.byteLength);
@@ -945,63 +903,27 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 return;
               }
 
-              if (payload.type === 'file-start') {
-                const isSameFileResume =
-                  typeof payload.resumeByteOffset === 'number' &&
-                  payload.resumeByteOffset > 0 &&
-                  activeMetaRef.current?.index === payload.fileIndex &&
-                  activeFileBytesReceivedRef.current === payload.resumeByteOffset;
-
-                if (!isSameFileResume) {
-                  activeChunksRef.current = [];
-                  activeFileBytesReceivedRef.current = 0;
-                  activeMetaRef.current = { index: payload.fileIndex, meta: payload.file };
-                  fileHasherRef.current = new ChainSha256();
-                }
-                setActiveFileName(payload.file.name);
-                setStatus('receiving');
-                return;
-              }
-
               if (payload.type === 'file-end') {
-                const active = activeMetaRef.current;
-                if (active) {
-                  const { meta, index } = active;
-                  const rawBlob = assembleOriginalBlob(activeChunksRef.current, meta.mimeType);
-                  const fileSha256 = await fileHasherRef.current.digestHex();
-                  const objectUrl = URL.createObjectURL(rawBlob);
-                  objectUrlsRef.current.push(objectUrl);
-
-                  const item: ReceivedFileItem = {
-                    id: `${meta.name}-${payload.fileIndex}-${Date.now()}`,
-                    fileIndex: index,
-                    name: meta.name,
-                    mimeType: meta.mimeType,
-                    size: rawBlob.size,
-                    blob: rawBlob,
-                    objectUrl,
-                    sha256: fileSha256,
-                  };
-
-                  receivedListRef.current = [...receivedListRef.current, item];
-                  setReceivedFiles(receivedListRef.current);
-                  setBytesReceived(totalBytesReceivedRef.current);
-
-                  activeChunksRef.current = [];
-                  activeFileBytesReceivedRef.current = 0;
-                  activeMetaRef.current = null;
-                }
+                await finalizeActiveFile();
+                setBytesReceived(totalBytesReceivedRef.current);
                 return;
               }
 
-              if (payload.type === 'batch-complete') {
+              if (payload.type === 'eof') {
                 sessionTerminated = true;
+                await finalizeActiveFile();
                 const allItems = receivedListRef.current;
                 setBytesReceived(totalBytesReceivedRef.current);
+
                 if (allItems.length > 0) {
                   const localBatchSha = await batchHasherRef.current.digestHex();
+                  const expectedSha = payload.batchSha256 ?? payload.sha256;
                   setVerifiedSha256(localBatchSha);
-                  setIntegrityVerified(localBatchSha === payload.batchSha256);
+                  setIntegrityVerified(
+                    expectedSha
+                      ? localBatchSha === expectedSha || allItems[0]?.sha256 === expectedSha
+                      : true
+                  );
 
                   if (zipBundledRef.current && allItems.length > 1) {
                     const { blob: zipBlob, filename } = await createUncompressedZip(
@@ -1062,7 +984,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               await batchHasherRef.current.update(plainChunk);
 
               const now = Date.now();
-              if (now - lastUiProgressMsRef.current >= 75) {
+              if (
+                totalBytesReceivedRef.current === plainChunk.byteLength ||
+                now - lastUiProgressMsRef.current >= 75
+              ) {
                 lastUiProgressMsRef.current = now;
                 setBytesReceived(totalBytesReceivedRef.current);
               }
@@ -1072,27 +997,19 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
         conn.on('close', () => {
           window.clearTimeout(connectionTimeout);
-          if (readyRetryTimer !== null) {
-            window.clearTimeout(readyRetryTimer);
-            readyRetryTimer = null;
-          }
-          scheduleAutoResume("La connexion avec l'émetteur a été interrompue.");
+          failConnection("La connexion avec l'émetteur a été interrompue.");
         });
 
         conn.on('error', (err) => {
           window.clearTimeout(connectionTimeout);
-          if (readyRetryTimer !== null) {
-            window.clearTimeout(readyRetryTimer);
-            readyRetryTimer = null;
-          }
-          scheduleAutoResume(err.message || 'Erreur lors de la réception P2P.');
+          failConnection(err.message || 'Erreur lors de la réception P2P.');
         });
       });
 
       peer.on('error', (err) => {
         window.clearTimeout(connectionTimeout);
         const errType = (err as { type?: string }).type;
-        if (errType === 'peer-unavailable' && !resumeCursor) {
+        if (errType === 'peer-unavailable') {
           sessionTerminated = true;
           setStatus('error');
           setErrorMessage(`Aucun transfert actif pour le code ${normalized}.`);
@@ -1101,35 +1018,11 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           }
           return;
         }
-        scheduleAutoResume(err.message || 'Erreur de connexion WebRTC.');
+        failConnection(err.message || 'Erreur de connexion WebRTC.');
       });
     },
     [cleanupPeer, localOs]
   );
-
-  // Automatic WebRTC resume as soon as mobile screen/app returns to foreground
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
-      if (statusRef.current !== 'reconnecting') return;
-      const code = activeTargetCodeRef.current;
-      if (!code || !isValidPeerCode(code)) return;
-      if (reconnectTimerRef.current !== null) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
-      }
-      resumeAttemptsRef.current += 1;
-      openPeerConnection(code, {
-        fileIndex: receivedListRef.current.length,
-        byteOffset: activeFileBytesReceivedRef.current,
-      });
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [openPeerConnection]);
 
   const connectToSender = useCallback(
     (rawCode: string) => {
@@ -1184,8 +1077,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       encryptedSessionRef.current = false;
       pinVerifiedRef.current = false;
       aesKeyRef.current = null;
-      resumeAttemptsRef.current = 0;
-      activeTargetCodeRef.current = normalized;
 
       setErrorMessage(null);
       setSenderOs(null);
@@ -1203,7 +1094,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       setTotalBytes(0);
       setBytesReceived(0);
       setActiveFileName('');
-      setStartTimeMs(Date.now());
+      setStartTimeMs(0);
       setStatus('connecting');
 
       openPeerConnection(normalized);
@@ -1258,7 +1149,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
     pinVerifiedRef.current = false;
     aesKeyRef.current = null;
     urlKeyRef.current = null;
-    activeTargetCodeRef.current = '';
     activeFileBytesReceivedRef.current = 0;
     totalBytesReceivedRef.current = 0;
     setActiveCloudLink(null);
@@ -1599,7 +1489,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               disabled={
                 status === 'connecting' ||
                 status === 'receiving' ||
-                status === 'reconnecting' ||
                 status === 'pin-required'
               }
               className="mt-2 min-h-[56px] w-full rounded-xl border border-slate-300 bg-slate-100 px-4 text-center font-mono text-2xl font-semibold tracking-widest text-slate-900 placeholder:text-slate-700 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-50 dark:border-white/10 dark:bg-[#07090B] dark:text-white dark:placeholder:text-zinc-600 dark:focus:border-emerald-500/60"
@@ -1623,7 +1512,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               disabled={
                 status === 'connecting' ||
                 status === 'receiving' ||
-                status === 'reconnecting' ||
                 status === 'pin-required'
               }
               className="group relative flex min-h-[50px] items-center justify-center gap-2 overflow-hidden rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-colors duration-150 hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:bg-emerald-500 dark:text-zinc-950 dark:shadow-emerald-500/25 dark:hover:bg-emerald-400"
@@ -1644,7 +1532,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               disabled={
                 status === 'connecting' ||
                 status === 'receiving' ||
-                status === 'reconnecting' ||
                 status === 'pin-required'
               }
               className="flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-5 text-sm font-semibold text-slate-900 transition-colors hover:border-emerald-600/60 hover:bg-slate-200/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-white dark:hover:border-emerald-500/40 dark:hover:bg-white/[0.07]"
@@ -1680,7 +1567,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               className={`shrink-0 whitespace-nowrap text-xs font-semibold ${
                 status === 'error'
                   ? 'text-red-600 dark:text-red-400'
-                  : status === 'destroyed' || status === 'reconnecting'
+                  : status === 'destroyed'
                     ? 'text-amber-700 dark:text-amber-300'
                     : status === 'completed' || status === 'receiving' || status === 'connected'
                       ? 'text-emerald-600 dark:text-emerald-400'
@@ -1693,7 +1580,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
               {status === 'connected' && 'Connecté — en attente...'}
               {status === 'pin-required' && 'Code PIN requis'}
               {status === 'receiving' && `Réception : ${progress.percent}%`}
-              {status === 'reconnecting' && `Reprise P2P (${progress.percent}%)...`}
               {status === 'completed' && 'Réception terminée'}
               {status === 'destroyed' && 'Session détruite'}
               {status === 'error' && 'Connexion interrompue'}
@@ -1786,6 +1672,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                     isMobile,
                     status,
                     bytesTransferred: bytesReceived,
+                    totalBytes,
                   }) && (
                       <div
                         role="status"
@@ -1803,9 +1690,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                         ? payloadKind === 'text'
                           ? 'Note / lien reçu'
                           : `${receivedFiles.length} ${receivedFiles.length > 1 ? 'fichiers prêts' : 'fichier prêt'}`
-                        : status === 'reconnecting'
-                          ? `Reconnexion automatique (${formatBytes(bytesReceived)} reçus)...`
-                          : activeFileName || `Session ${codeInput}`}
+                        : activeFileName || `Session ${codeInput}`}
                     </span>
                     <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
                       {status === 'completed' ? '100%' : `${progress.percent}%`}
@@ -1826,7 +1711,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                         : 'En attente des données...'}
                     </span>
                     <span>
-                      {status === 'receiving' || status === 'reconnecting'
+                      {status === 'receiving'
                         ? `${progress.speedLabel} · ETA ${progress.etaLabel}`
                         : manifestFiles.length > 0 && payloadKind === 'files'
                           ? `${manifestFiles.length} fichier(s)`

@@ -19,27 +19,27 @@ export interface ProofingReview {
 export const MOBILE_P2P_WARNING_TEXT =
   "Transfert P2P en cours — Gardez Sharea ouvert à l'écran jusqu'à 100 % (ou utilisez Lien Cloud 24h pour télécharger en arrière-plan)";
 
-export interface P2PResumeCursor {
-  fileIndex: number;
-  byteOffset: number;
-}
-
 export type P2PControlMessage =
   | {
       type: 'receiver-hello';
       receiverOs: DeviceOS;
     }
   | {
-      type: 'manifest';
-      kind: TransferPayloadKind;
-      senderOs: DeviceOS;
-      requiresPin: boolean;
+      type: 'meta';
+      name: string;
+      size: number;
+      mimeType: string;
+      lastModified?: number;
+      fileIndex?: number;
+      kind?: TransferPayloadKind;
+      senderOs?: DeviceOS;
+      requiresPin?: boolean;
       encrypted?: boolean;
-      zipBundled: boolean;
-      selfDestruct: boolean;
-      exifStripped: boolean;
-      files: P2PFileMetadata[];
-      totalBytes: number;
+      zipBundled?: boolean;
+      selfDestruct?: boolean;
+      exifStripped?: boolean;
+      files?: P2PFileMetadata[];
+      totalBytes?: number;
     }
   | {
       type: 'pin-verify';
@@ -52,22 +52,11 @@ export type P2PControlMessage =
       encryptionKey?: string;
     }
   | {
-      type: 'receiver-ready';
-      receiverOs?: DeviceOS;
-      resumeFrom?: P2PResumeCursor;
-    }
-  | {
       type: 'text-payload';
       text?: string;
       encryptedCipher?: string;
       sha256: string;
       byteLength: number;
-    }
-  | {
-      type: 'file-start';
-      fileIndex: number;
-      file: P2PFileMetadata;
-      resumeByteOffset?: number;
     }
   | {
       type: 'file-end';
@@ -76,8 +65,11 @@ export type P2PControlMessage =
       sha256: string;
     }
   | {
-      type: 'batch-complete';
-      batchSha256: string;
+      type: 'eof';
+      fileIndex?: number;
+      totalChunks?: number;
+      sha256?: string;
+      batchSha256?: string;
     }
   | {
       type: 'proofing-update';
@@ -102,14 +94,12 @@ export function isControlMessage(payload: unknown): payload is P2PControlMessage
   const candidate = payload as { type?: unknown };
   return (
     candidate.type === 'receiver-hello' ||
-    candidate.type === 'manifest' ||
+    candidate.type === 'meta' ||
     candidate.type === 'pin-verify' ||
     candidate.type === 'pin-result' ||
-    candidate.type === 'receiver-ready' ||
     candidate.type === 'text-payload' ||
-    candidate.type === 'file-start' ||
     candidate.type === 'file-end' ||
-    candidate.type === 'batch-complete' ||
+    candidate.type === 'eof' ||
     candidate.type === 'proofing-update' ||
     candidate.type === 'download-confirmed' ||
     candidate.type === 'transfer-error'
@@ -182,13 +172,11 @@ export function toArrayBuffer(payload: unknown): ArrayBuffer | null {
 
 export function createChunkRanges(
   fileSize: number,
-  chunkSize = CHUNK_SIZE,
-  startOffset = 0
+  chunkSize = CHUNK_SIZE
 ): ChunkSliceRange[] {
-  if (fileSize <= 0 || startOffset >= fileSize) return [];
-  const clampedStart = Math.max(0, startOffset);
+  if (fileSize <= 0) return [];
   const ranges: ChunkSliceRange[] = [];
-  for (let offset = clampedStart; offset < fileSize; offset += chunkSize) {
+  for (let offset = 0; offset < fileSize; offset += chunkSize) {
     ranges.push({
       offset,
       end: Math.min(offset + chunkSize, fileSize),
@@ -218,9 +206,14 @@ export function shouldShowMobileP2PWarning(params: {
   isMobile: boolean;
   status: string;
   bytesTransferred: number;
+  totalBytes?: number;
 }): boolean {
   if (!params.isMobile) return false;
   if (params.bytesTransferred <= 0) return false;
+  if (typeof params.totalBytes === 'number' && params.totalBytes > 0) {
+    const percent = Math.min(100, Math.round((params.bytesTransferred / params.totalBytes) * 100));
+    if (percent <= 0) return false;
+  }
   return params.status === 'receiving' || params.status === 'sending';
 }
 

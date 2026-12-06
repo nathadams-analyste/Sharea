@@ -15,26 +15,25 @@ import {
 import { CHUNK_SIZE } from './transferRules';
 import { createUncompressedZip } from './zipBundler';
 
-test('createChunkRanges splits binary files into exact 64 Ko chunks and supports resume startOffset', () => {
+test('createChunkRanges splits binary files into exact 64 Ko chunks', () => {
   const fileSize = CHUNK_SIZE * 2 + 1234;
   const ranges = createChunkRanges(fileSize);
   assert.equal(ranges.length, 3);
   assert.deepEqual(ranges[0], { offset: 0, end: 65536 });
   assert.deepEqual(ranges[1], { offset: 65536, end: 131072 });
   assert.deepEqual(ranges[2], { offset: 131072, end: 132306 });
-
-  const resumedRanges = createChunkRanges(fileSize, CHUNK_SIZE, CHUNK_SIZE);
-  assert.equal(resumedRanges.length, 2);
-  assert.deepEqual(resumedRanges[0], { offset: 65536, end: 131072 });
-  assert.deepEqual(resumedRanges[1], { offset: 131072, end: 132306 });
-  assert.deepEqual(createChunkRanges(fileSize, CHUNK_SIZE, fileSize), []);
+  assert.deepEqual(createChunkRanges(0), []);
 });
 
-test('isControlMessage distinguishes control payloads (including PIN/OS/text/proofing/selfDestruct) from binary frames', () => {
+test('isControlMessage distinguishes meta/eof/PIN/text/proofing messages from binary frames', () => {
+  assert.equal(
+    isControlMessage({ type: 'meta', name: 'IMG_1.HEIC', size: 1024, mimeType: 'image/heic' }),
+    true
+  );
+  assert.equal(isControlMessage({ type: 'eof', batchSha256: 'def' }), true);
   assert.equal(isControlMessage({ type: 'receiver-hello', receiverOs: 'android' }), true);
   assert.equal(isControlMessage({ type: 'pin-verify', pin: '4829' }), true);
   assert.equal(isControlMessage({ type: 'text-payload', text: 'hello', sha256: 'abc', byteLength: 5 }), true);
-  assert.equal(isControlMessage({ type: 'batch-complete', batchSha256: 'def' }), true);
   assert.equal(
     isControlMessage({
       type: 'proofing-update',
@@ -111,7 +110,7 @@ test('buildDemoCloudLink generates a 24h demo link with expiry and #key URL frag
   assert.equal(record.expiresAtIso, '2026-11-26T10:00:00.000Z');
 });
 
-test('sendControlMessage and decodeControlMessage roundtrip raw JSON strings including resumeFrom offset', () => {
+test('sendControlMessage and decodeControlMessage roundtrip meta and eof JSON payloads', () => {
   const sent: unknown[] = [];
   const rawConn = {
     open: true,
@@ -122,44 +121,83 @@ test('sendControlMessage and decodeControlMessage roundtrip raw JSON strings inc
   };
 
   sendControlMessage(rawConn, {
-    type: 'receiver-ready',
-    receiverOs: 'android',
-    resumeFrom: { fileIndex: 1, byteOffset: 655360 },
+    type: 'meta',
+    name: 'CLIP.MOV',
+    size: 204800,
+    mimeType: 'video/quicktime',
+  });
+  sendControlMessage(rawConn, {
+    type: 'eof',
+    batchSha256: 'abc123',
   });
 
   assert.equal(typeof sent[0], 'string');
-  const decoded = decodeControlMessage(sent[0]);
-  assert.deepEqual(decoded, {
-    type: 'receiver-ready',
-    receiverOs: 'android',
-    resumeFrom: { fileIndex: 1, byteOffset: 655360 },
+  assert.deepEqual(decodeControlMessage(sent[0]), {
+    type: 'meta',
+    name: 'CLIP.MOV',
+    size: 204800,
+    mimeType: 'video/quicktime',
+  });
+  assert.deepEqual(decodeControlMessage(sent[1]), {
+    type: 'eof',
+    batchSha256: 'abc123',
   });
   assert.equal(decodeControlMessage(new ArrayBuffer(16)), null);
 });
 
-test('shouldShowMobileP2PWarning shows warning only when mobile is actively receiving/sending > 0 bytes', () => {
+test('shouldShowMobileP2PWarning stays hidden at 0 bytes or 0% and shows only above 0% on mobile', () => {
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: true, status: 'receiving', bytesTransferred: 0 }),
+    shouldShowMobileP2PWarning({
+      isMobile: true,
+      status: 'receiving',
+      bytesTransferred: 0,
+      totalBytes: 100000,
+    }),
     false
   );
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: true, status: 'connected', bytesTransferred: 65536 }),
+    shouldShowMobileP2PWarning({
+      isMobile: true,
+      status: 'receiving',
+      bytesTransferred: 65536,
+      totalBytes: 100_000_000, // rounds to 0%
+    }),
     false
   );
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: true, status: 'reconnecting', bytesTransferred: 65536 }),
+    shouldShowMobileP2PWarning({
+      isMobile: true,
+      status: 'connected',
+      bytesTransferred: 65536,
+      totalBytes: 100000,
+    }),
     false
   );
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: false, status: 'receiving', bytesTransferred: 65536 }),
+    shouldShowMobileP2PWarning({
+      isMobile: false,
+      status: 'receiving',
+      bytesTransferred: 65536,
+      totalBytes: 100000,
+    }),
     false
   );
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: true, status: 'receiving', bytesTransferred: 65536 }),
+    shouldShowMobileP2PWarning({
+      isMobile: true,
+      status: 'receiving',
+      bytesTransferred: 65536,
+      totalBytes: 100000,
+    }),
     true
   );
   assert.equal(
-    shouldShowMobileP2PWarning({ isMobile: true, status: 'sending', bytesTransferred: 65536 }),
+    shouldShowMobileP2PWarning({
+      isMobile: true,
+      status: 'sending',
+      bytesTransferred: 65536,
+      totalBytes: 100000,
+    }),
     true
   );
 });
