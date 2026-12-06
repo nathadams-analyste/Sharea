@@ -78,10 +78,19 @@ export default function App() {
   } | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isP2pReceiveConnected, setIsP2pReceiveConnected] = useState(false);
   const [transferHistory, setTransferHistory] = useState<TransferHistoryEntry[]>(() =>
     readTransferHistory()
   );
   const { theme, toggleTheme } = useTheme();
+
+  const hideDecorativeHeroBanner = activeTab === 'receive' && isP2pReceiveConnected;
+
+  useEffect(() => {
+    if (activeTab !== 'receive') {
+      setIsP2pReceiveConnected(false);
+    }
+  }, [activeTab]);
 
   const handleSendConvertedFile = (file: File) => {
     setConvertedTransferPayload({ file, token: Date.now() });
@@ -298,15 +307,19 @@ export default function App() {
       </header>
 
       {/* Focused Centered Container */}
-      <main className="relative z-10 mx-auto max-w-xl px-4 pt-5 sm:pt-7">
+      <main className={`relative z-10 mx-auto max-w-xl px-4 ${hideDecorativeHeroBanner ? 'pt-3 sm:pt-5' : 'pt-5 sm:pt-7'}`}>
         {/* Clean Minimal Micro-Badge, Compact Heading & Lottie Vector Flow Banner */}
-        <div className="mb-5 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-600/45 bg-emerald-600/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:font-medium dark:text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
-            <span>0 % compression • Qualité originale</span>
-          </div>
+        <div className={hideDecorativeHeroBanner ? 'mb-3 text-center' : 'mb-5 text-center'}>
+          {!hideDecorativeHeroBanner && (
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-600/45 bg-emerald-600/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:font-medium dark:text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true" />
+              <span>0 % compression • Qualité originale</span>
+            </div>
+          )}
 
-          <h1 className="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-[28px] [text-wrap:balance]">
+          <h1
+            className={`${hideDecorativeHeroBanner ? 'text-xl sm:text-2xl' : 'mt-2.5 text-2xl sm:text-[28px]'} font-bold tracking-tight text-slate-900 dark:text-white [text-wrap:balance]`}
+          >
             {activeTab === 'send'
               ? 'Partage direct sans perte'
               : activeTab === 'receive'
@@ -314,7 +327,7 @@ export default function App() {
                 : 'Convertisseur 100 % sans perte'}
           </h1>
 
-          <TransferLottieBanner />
+          {!hideDecorativeHeroBanner && <TransferLottieBanner />}
         </div>
 
         {activeTab === 'send' ? (
@@ -340,6 +353,7 @@ export default function App() {
               initialCode={initialUrl.peerCode}
               initialCloudLink={initialUrl.cloudLink}
               initialEncryptionKey={initialUrl.encryptionKey}
+              onP2pSessionConnectedChange={setIsP2pReceiveConnected}
             />
           </motion.div>
         ) : (

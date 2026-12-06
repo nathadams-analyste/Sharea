@@ -53,6 +53,7 @@ export type P2PControlMessage =
     }
   | {
       type: 'receiver-ready';
+      receiverOs?: DeviceOS;
       resumeFrom?: P2PResumeCursor;
     }
   | {
@@ -211,6 +212,16 @@ export interface CloudTransferRecord {
   selfDestruct?: boolean;
   exifStripped?: boolean;
   encrypted?: boolean;
+}
+
+export function shouldShowMobileP2PWarning(params: {
+  isMobile: boolean;
+  status: string;
+  bytesTransferred: number;
+}): boolean {
+  if (!params.isMobile) return false;
+  if (params.bytesTransferred <= 0) return false;
+  return params.status === 'receiving' || params.status === 'sending';
 }
 
 export function buildDemoCloudLink(

@@ -8,6 +8,7 @@ import {
   decodeControlMessage,
   isControlMessage,
   sendControlMessage,
+  shouldShowMobileP2PWarning,
   summarizeProofingReviews,
   toArrayBuffer,
 } from './p2pProtocol';
@@ -122,6 +123,7 @@ test('sendControlMessage and decodeControlMessage roundtrip raw JSON strings inc
 
   sendControlMessage(rawConn, {
     type: 'receiver-ready',
+    receiverOs: 'android',
     resumeFrom: { fileIndex: 1, byteOffset: 655360 },
   });
 
@@ -129,7 +131,35 @@ test('sendControlMessage and decodeControlMessage roundtrip raw JSON strings inc
   const decoded = decodeControlMessage(sent[0]);
   assert.deepEqual(decoded, {
     type: 'receiver-ready',
+    receiverOs: 'android',
     resumeFrom: { fileIndex: 1, byteOffset: 655360 },
   });
   assert.equal(decodeControlMessage(new ArrayBuffer(16)), null);
+});
+
+test('shouldShowMobileP2PWarning shows warning only when mobile is actively receiving/sending > 0 bytes', () => {
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: true, status: 'receiving', bytesTransferred: 0 }),
+    false
+  );
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: true, status: 'connected', bytesTransferred: 65536 }),
+    false
+  );
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: true, status: 'reconnecting', bytesTransferred: 65536 }),
+    false
+  );
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: false, status: 'receiving', bytesTransferred: 65536 }),
+    false
+  );
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: true, status: 'receiving', bytesTransferred: 65536 }),
+    true
+  );
+  assert.equal(
+    shouldShowMobileP2PWarning({ isMobile: true, status: 'sending', bytesTransferred: 65536 }),
+    true
+  );
 });

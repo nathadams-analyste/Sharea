@@ -3,38 +3,23 @@ import assert from 'node:assert/strict';
 import {
   buildOptimalPeerRtcConfig,
   computeResumePosition,
-  prioritizeLocalIceCandidatesInSdp,
   waitForBufferedAmountLow,
   type DataChannelLike,
 } from './p2pOptimization';
 import { P2P_BUFFERED_HIGH_WATER, P2P_BUFFERED_LOW_THRESHOLD } from './transferRules';
 
-test('prioritizeLocalIceCandidatesInSdp places host candidates first with boosted priority', () => {
-  const sdp = [
-    'v=0',
-    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
-    'a=candidate:1 1 udp 16777295 203.0.113.5 51000 typ relay raddr 192.168.1.10 rport 51000',
-    'a=candidate:2 1 udp 1686052607 198.51.100.2 51001 typ srflx raddr 192.168.1.10 rport 51001',
-    'a=candidate:3 1 udp 2122194687 192.168.1.10 51002 typ host generation 0',
-    'a=end-of-candidates',
-  ].join('\r\n');
-
-  const transformed = prioritizeLocalIceCandidatesInSdp(sdp);
-  const candidateLines = transformed.split('\r\n').filter((line) => line.startsWith('a=candidate:'));
-
-  assert.equal(candidateLines.length, 3);
-  assert.ok(candidateLines[0].includes(' typ host '));
-  assert.ok(candidateLines[1].includes(' typ srflx '));
-  assert.ok(candidateLines[2].includes(' typ relay '));
-});
-
-test('buildOptimalPeerRtcConfig enables all ICE transport policy for local LAN candidates', () => {
+test('buildOptimalPeerRtcConfig enables all ICE candidates (host, srflx, relay) for Wi-Fi and 4G/5G', () => {
   const config = buildOptimalPeerRtcConfig();
   assert.equal(config.iceTransportPolicy, 'all');
-  assert.ok(Array.isArray(config.iceServers) && config.iceServers.length >= 1);
+  assert.ok(Array.isArray(config.iceServers));
+  const allUrls = config.iceServers.flatMap((entry) =>
+    Array.isArray(entry.urls) ? entry.urls : [entry.urls]
+  );
+  assert.ok(allUrls.some((u) => u.startsWith('stun:')));
+  assert.ok(allUrls.some((u) => u.startsWith('turn:')));
 });
 
-test('waitForBufferedAmountLow resolves immediately below 1 Mo and waits for bufferedamountlow above 1 Mo', async () => {
+test('waitForBufferedAmountLow resolves immediately below 1 Mo, wakes on bufferedamountlow, and uses setTimeout safety relay', async () => {
   const listeners = new Map<string, Set<() => void>>();
   const mockDc: DataChannelLike = {
     bufferedAmount: P2P_BUFFERED_HIGH_WATER - 1024,
@@ -56,7 +41,7 @@ test('waitForBufferedAmountLow resolves immediately below 1 Mo and waits for buf
   // Above 1 Mo: pauses until bufferedAmount drops to <= 256 Ko and bufferedamountlow fires
   mockDc.bufferedAmount = P2P_BUFFERED_HIGH_WATER + 65536;
   let resolved = false;
-  const pending = waitForBufferedAmountLow(mockDc, () => false, () => true).then(() => {
+  const pending = waitForBufferedAmountLow(mockDc, () => false, () => true, 200).then(() => {
     resolved = true;
   });
 
@@ -69,6 +54,14 @@ test('waitForBufferedAmountLow resolves immediately below 1 Mo and waits for buf
   }
   await pending;
   assert.equal(resolved, true);
+
+  // Safety setTimeout relay: resolves cleanly even if bufferedamountlow never fires on mobile
+  mockDc.bufferedAmount = P2P_BUFFERED_HIGH_WATER + 65536;
+  let safetyResolved = false;
+  await waitForBufferedAmountLow(mockDc, () => false, () => true, 30).then(() => {
+    safetyResolved = true;
+  });
+  assert.equal(safetyResolved, true);
 });
 
 test('computeResumePosition clamps offsets and computes cumulative completed bytes accurately', () => {

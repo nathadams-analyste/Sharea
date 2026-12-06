@@ -7,70 +7,25 @@ import type { P2PResumeCursor } from './p2pProtocol';
 export const PEER_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
+  {
+    urls: [
+      'turn:eu-0.turn.peerjs.com:3478',
+      'turn:us-0.turn.peerjs.com:3478',
+    ],
+    username: 'peerjs',
+    credential: 'peerjsp',
+  },
 ];
 
+/**
+ * Allows RTCPeerConnection to gather and negotiate all ICE candidates
+ * (host on local Wi-Fi, srflx via STUN, and relay via TURN on 4G/5G).
+ */
 export function buildOptimalPeerRtcConfig(): RTCConfiguration {
   return {
     iceServers: PEER_ICE_SERVERS,
     iceTransportPolicy: 'all',
-    iceCandidatePoolSize: 4,
   };
-}
-
-function getCandidateTypeRank(line: string): number {
-  const lower = line.toLowerCase();
-  if (lower.includes(' typ host')) return 0;
-  if (lower.includes(' typ prflx')) return 1;
-  if (lower.includes(' typ srflx')) return 2;
-  if (lower.includes(' typ relay')) return 3;
-  return 2;
-}
-
-function boostHostCandidatePriority(line: string): string {
-  // Format: a=candidate:<foundation> <component> <protocol> <priority> <ip> <port> typ <type> ...
-  const match = line.match(/^(a=candidate:\S+\s+\d+\s+\S+\s+)(\d+)(\s+.*)$/i);
-  if (!match) return line;
-  const rank = getCandidateTypeRank(line);
-  if (rank !== 0) return line;
-  const currentPriority = Number(match[2]);
-  if (!Number.isFinite(currentPriority)) return line;
-  // Ensure host candidates carry maximum RFC 8445 local preference without exceeding uint32
-  const boosted = Math.min(2130706431, Math.max(currentPriority, 2122260223));
-  return `${match[1]}${boosted}${match[3]}`;
-}
-
-/**
- * Reorders ICE candidates inside each SDP section so local Wi-Fi/LAN ("typ host")
- * candidates come first with maximal priority, minimizing relay detours.
- */
-export function prioritizeLocalIceCandidatesInSdp(sdp: string): string {
-  if (!sdp || !sdp.includes('a=candidate:')) {
-    return sdp;
-  }
-
-  const lineEnding = sdp.includes('\r\n') ? '\r\n' : '\n';
-  const lines = sdp.split(/\r?\n/);
-  const output: string[] = [];
-
-  let i = 0;
-  while (i < lines.length) {
-    if (!lines[i].startsWith('a=candidate:')) {
-      output.push(lines[i]);
-      i += 1;
-      continue;
-    }
-
-    const candidateBlock: string[] = [];
-    while (i < lines.length && lines[i].startsWith('a=candidate:')) {
-      candidateBlock.push(boostHostCandidatePriority(lines[i]));
-      i += 1;
-    }
-
-    candidateBlock.sort((a, b) => getCandidateTypeRank(a) - getCandidateTypeRank(b));
-    output.push(...candidateBlock);
-  }
-
-  return output.join(lineEnding);
 }
 
 export interface DataChannelLike {
@@ -81,16 +36,22 @@ export interface DataChannelLike {
   removeEventListener: (type: string, listener: () => void) => void;
 }
 
+const DEFAULT_BUFFER_POLL_MS = 25;
+const DEFAULT_BUFFER_SAFETY_TIMEOUT_MS = 160;
+const HARD_BUFFERED_CEILING = 4 * 1024 * 1024; // 4 Mo hard guard against browser OOM
+
 /**
  * Continuous streaming flow control for WebRTC DataChannel:
- * - Sets bufferedAmountLowThreshold = 256 Ko.
+ * - Sets bufferedAmountLowThreshold = 262144 (256 Ko).
  * - Sends continuously with zero wait whenever bufferedAmount < 1 Mo.
- * - Suspends only when bufferedAmount >= 1 Mo and wakes immediately on bufferedamountlow.
+ * - Suspends when bufferedAmount >= 1 Mo and wakes immediately on bufferedamountlow,
+ *   backed by a short setTimeout safety relay in case mobile WebRTC omits the event.
  */
 export function waitForBufferedAmountLow(
   dc: DataChannelLike | undefined,
   isCancelled: () => boolean,
-  isChannelOpen: () => boolean
+  isChannelOpen: () => boolean,
+  safetyTimeoutMs = DEFAULT_BUFFER_SAFETY_TIMEOUT_MS
 ): Promise<void> {
   if (!dc) {
     return Promise.resolve();
@@ -112,18 +73,41 @@ export function waitForBufferedAmountLow(
 
   return new Promise((resolve) => {
     let settled = false;
-    let watchTimer: ReturnType<typeof setInterval> | null = null;
+    let pollTimeout: ReturnType<typeof setTimeout> | null = null;
+    let safetyRelayTimeout: ReturnType<typeof setTimeout> | null = null;
 
     const cleanup = () => {
       if (settled) return;
       settled = true;
-      if (watchTimer !== null) {
-        clearInterval(watchTimer);
-        watchTimer = null;
+      if (pollTimeout !== null) {
+        clearTimeout(pollTimeout);
+        pollTimeout = null;
+      }
+      if (safetyRelayTimeout !== null) {
+        clearTimeout(safetyRelayTimeout);
+        safetyRelayTimeout = null;
       }
       dc.removeEventListener('bufferedamountlow', onLow);
       dc.removeEventListener('close', onClose);
       resolve();
+    };
+
+    const schedulePoll = () => {
+      if (settled) return;
+      pollTimeout = setTimeout(() => {
+        if (
+          isCancelled() ||
+          !isChannelOpen() ||
+          dc.readyState === 'closed' ||
+          dc.readyState === 'closing' ||
+          dc.bufferedAmount <= P2P_BUFFERED_LOW_THRESHOLD ||
+          dc.bufferedAmount < P2P_BUFFERED_HIGH_WATER
+        ) {
+          cleanup();
+          return;
+        }
+        schedulePoll();
+      }, DEFAULT_BUFFER_POLL_MS);
     };
 
     const onLow = () => {
@@ -143,18 +127,26 @@ export function waitForBufferedAmountLow(
     dc.addEventListener('bufferedamountlow', onLow);
     dc.addEventListener('close', onClose);
 
-    // Safety fallback watch only for cancellation or closed channel without close event
-    watchTimer = setInterval(() => {
-      if (
-        isCancelled() ||
-        !isChannelOpen() ||
-        dc.readyState === 'closed' ||
-        dc.readyState === 'closing' ||
-        dc.bufferedAmount <= P2P_BUFFERED_LOW_THRESHOLD
-      ) {
-        cleanup();
-      }
-    }, 100);
+    schedulePoll();
+
+    // Short setTimeout safety relay when mobile WebRTC does not fire bufferedamountlow
+    const scheduleSafetyRelay = () => {
+      safetyRelayTimeout = setTimeout(() => {
+        if (settled) return;
+        if (
+          isCancelled() ||
+          !isChannelOpen() ||
+          dc.readyState === 'closed' ||
+          dc.readyState === 'closing' ||
+          dc.bufferedAmount < HARD_BUFFERED_CEILING
+        ) {
+          cleanup();
+          return;
+        }
+        scheduleSafetyRelay();
+      }, safetyTimeoutMs);
+    };
+    scheduleSafetyRelay();
   });
 }
 

@@ -30,6 +30,7 @@ import {
   formatBytes,
   formatShortHash,
   generateShortCode,
+  getDeviceLabel,
   getFileExtension,
   isLikelyMobileDevice,
   isValidPeerCode,
@@ -45,12 +46,10 @@ import {
   assembleOriginalBlob,
   decodeControlMessage,
   sendControlMessage,
+  shouldShowMobileP2PWarning,
   toArrayBuffer,
 } from '../utils/p2pProtocol';
-import {
-  buildOptimalPeerRtcConfig,
-  prioritizeLocalIceCandidatesInSdp,
-} from '../utils/p2pOptimization';
+import { buildOptimalPeerRtcConfig } from '../utils/p2pOptimization';
 import { acquireActiveTransferLocks } from '../utils/transferLocks';
 import { createUncompressedZip } from '../utils/zipBundler';
 import {
@@ -75,7 +74,6 @@ import {
 import { recordTransferHistory } from '../utils/transferHistory';
 import { QrScannerModal } from './QrScannerModal';
 import { CopyAnimatedButton } from './CopyAnimatedButton';
-import { TransferLottieBanner } from './TransferLottieBanner';
 
 type ReceiveStatus =
   | 'idle'
@@ -105,6 +103,7 @@ interface ReceivePanelProps {
   initialCode?: string | null;
   initialCloudLink?: CloudLinkParams | null;
   initialEncryptionKey?: string | null;
+  onP2pSessionConnectedChange?: (connected: boolean) => void;
 }
 
 const MAX_P2P_RESUME_ATTEMPTS = 10;
@@ -153,6 +152,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   initialCode,
   initialCloudLink,
   initialEncryptionKey,
+  onP2pSessionConnectedChange,
 }) => {
   const localOs = useMemo<DeviceOS>(
     () => (typeof navigator !== 'undefined' ? detectDeviceOS(navigator.userAgent) : 'linux'),
@@ -243,6 +243,25 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
   const activeTargetCodeRef = useRef<string>('');
   const statusRef = useRef<ReceiveStatus>('idle');
   statusRef.current = status;
+
+  const isP2pSessionConnected =
+    !activeCloudLink &&
+    (status === 'connected' ||
+      status === 'pin-required' ||
+      status === 'receiving' ||
+      status === 'reconnecting' ||
+      status === 'completed' ||
+      status === 'destroyed');
+
+  useEffect(() => {
+    onP2pSessionConnectedChange?.(isP2pSessionConnected);
+  }, [isP2pSessionConnected, onP2pSessionConnectedChange]);
+
+  useEffect(() => {
+    return () => {
+      onP2pSessionConnectedChange?.(false);
+    };
+  }, [onP2pSessionConnectedChange]);
 
   const shouldHoldTransferLocks =
     status === 'connecting' ||
@@ -785,13 +804,22 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
         const connectOpts = {
           reliable: true,
           serialization: 'raw',
-          sdpTransform: prioritizeLocalIceCandidatesInSdp,
         } as PeerConnectOption;
 
         const conn = peer.connect(toPeerId(normalized), connectOpts);
         activeConnRef.current = conn;
 
         let dataQueue: Promise<void> = Promise.resolve();
+        let manifestReceived = false;
+        let readyRetryTimer: number | null = null;
+
+        const buildResumeCursorPayload = (): P2PResumeCursor | undefined =>
+          receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
+            ? {
+                fileIndex: receivedListRef.current.length,
+                byteOffset: activeFileBytesReceivedRef.current,
+              }
+            : resumeCursor;
 
         conn.on('open', () => {
           if (sessionToken !== p2pSessionTokenRef.current) return;
@@ -799,10 +827,23 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           resumeAttemptsRef.current = 0;
           window.clearTimeout(connectionTimeout);
           setStatus(resumeCursor ? 'receiving' : 'connected');
+
+          const initialResume = buildResumeCursorPayload();
           sendControlMessage(conn, {
-            type: 'receiver-hello',
+            type: 'receiver-ready',
             receiverOs: localOs,
+            resumeFrom: initialResume,
           });
+
+          readyRetryTimer = window.setTimeout(() => {
+            if (!manifestReceived && conn.open && sessionToken === p2pSessionTokenRef.current) {
+              sendControlMessage(conn, {
+                type: 'receiver-ready',
+                receiverOs: localOs,
+                resumeFrom: buildResumeCursorPayload(),
+              });
+            }
+          }, 1500);
         });
 
         conn.on('data', (rawPayload) => {
@@ -812,6 +853,11 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
             const payload = decodeControlMessage(rawPayload);
             if (payload) {
               if (payload.type === 'manifest') {
+                manifestReceived = true;
+                if (readyRetryTimer !== null) {
+                  window.clearTimeout(readyRetryTimer);
+                  readyRetryTimer = null;
+                }
                 setSenderOs(payload.senderOs);
                 setPayloadKind(payload.kind);
                 setZipBundled(payload.zipBundled);
@@ -834,22 +880,10 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                   }
                 }
 
-                const resumePayload: P2PResumeCursor | undefined =
-                  receivedListRef.current.length > 0 || activeFileBytesReceivedRef.current > 0
-                    ? {
-                        fileIndex: receivedListRef.current.length,
-                        byteOffset: activeFileBytesReceivedRef.current,
-                      }
-                    : resumeCursor;
-
                 if (payload.requiresPin && !pinVerifiedRef.current) {
                   setStatus('pin-required');
                 } else {
                   setStatus('receiving');
-                  sendControlMessage(conn, {
-                    type: 'receiver-ready',
-                    resumeFrom: resumePayload,
-                  });
                 }
                 return;
               }
@@ -1038,11 +1072,19 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
         conn.on('close', () => {
           window.clearTimeout(connectionTimeout);
+          if (readyRetryTimer !== null) {
+            window.clearTimeout(readyRetryTimer);
+            readyRetryTimer = null;
+          }
           scheduleAutoResume("La connexion avec l'émetteur a été interrompue.");
         });
 
         conn.on('error', (err) => {
           window.clearTimeout(connectionTimeout);
+          if (readyRetryTimer !== null) {
+            window.clearTimeout(readyRetryTimer);
+            readyRetryTimer = null;
+          }
           scheduleAutoResume(err.message || 'Erreur lors de la réception P2P.');
         });
       });
@@ -1525,7 +1567,7 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
       )}
 
       {/* Code Entry & QR Scanner Card */}
-      {!activeCloudLink && (
+      {!activeCloudLink && !isP2pSessionConnected && (
       <section className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-zinc-900/60 dark:backdrop-blur-xl sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -1623,10 +1665,19 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
           aria-live="polite"
           className="rounded-2xl border border-emerald-600/60 bg-white p-5 shadow-sm dark:border-emerald-500/45 dark:bg-zinc-900/60 dark:backdrop-blur-xl dark:shadow-[0_0_25px_rgba(16,185,129,0.12)] sm:p-6"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Réception P2P</h2>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-white">
+                Réception P2P
+              </h2>
+              {senderOs && (
+                <p className="mt-0.5 text-[11px] font-medium text-slate-600 dark:text-zinc-400">
+                  {getDeviceLabel(senderOs)} → {getDeviceLabel(localOs)}
+                </p>
+              )}
+            </div>
             <span
-              className={`text-xs font-semibold ${
+              className={`shrink-0 whitespace-nowrap text-xs font-semibold ${
                 status === 'error'
                   ? 'text-red-600 dark:text-red-400'
                   : status === 'destroyed' || status === 'reconnecting'
@@ -1670,16 +1721,6 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 <span>Chiffrement E2EE AES-256 actif • Zéro stockage serveur</span>
               </div>
-
-              {senderOs && (
-                <div className="mt-4">
-                  <TransferLottieBanner
-                    compact
-                    livePair={{ from: senderOs, to: localOs }}
-                    transferPhase={status === 'completed' ? 'completed' : 'active'}
-                  />
-                </div>
-              )}
 
               {(selfDestruct || exifStripped) && (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -1741,8 +1782,11 @@ export const ReceivePanel: React.FC<ReceivePanelProps> = ({
 
               {status !== 'pin-required' && (
                 <div className="mt-4 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
-                  {isMobile &&
-                    (status === 'receiving' || status === 'reconnecting' || status === 'connected') && (
+                  {shouldShowMobileP2PWarning({
+                    isMobile,
+                    status,
+                    bytesTransferred: bytesReceived,
+                  }) && (
                       <div
                         role="status"
                         data-testid="mobile-p2p-warning-banner"

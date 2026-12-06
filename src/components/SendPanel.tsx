@@ -55,12 +55,12 @@ import {
   createChunkRanges,
   decodeControlMessage,
   sendControlMessage,
+  shouldShowMobileP2PWarning,
   summarizeProofingReviews,
 } from '../utils/p2pProtocol';
 import {
   buildOptimalPeerRtcConfig,
   computeResumePosition,
-  prioritizeLocalIceCandidatesInSdp,
   waitForBufferedAmountLow,
 } from '../utils/p2pOptimization';
 import { acquireActiveTransferLocks } from '../utils/transferLocks';
@@ -719,10 +719,6 @@ export const SendPanel: React.FC<SendPanelProps> = ({
           return;
         }
 
-        // Prioritize local LAN/Wi-Fi ICE host candidates on SDP answer
-        (conn.options as { sdpTransform?: (sdp: string) => string }).sdpTransform =
-          prioritizeLocalIceCandidatesInSdp;
-
         // Cancel any previous interrupted connection's streaming loop cleanly
         if (activeConnSignalRef.current) {
           activeConnSignalRef.current.cancelled = true;
@@ -732,8 +728,10 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
         const isCancelled = () => sessionSignal.cancelled || connSignal.cancelled;
 
+        let manifestSent = false;
         let transferStarted = false;
         let pinUnlocked = !snapshotRequiresPin;
+        let pendingResumeFrom: P2PResumeCursor | undefined;
 
         const beginTransfer = (resumeFrom?: P2PResumeCursor) => {
           if (transferStarted || !pinUnlocked || isCancelled()) return;
@@ -760,19 +758,6 @@ export const SendPanel: React.FC<SendPanelProps> = ({
         conn.on('open', () => {
           if (isCancelled()) return;
           setP2pStatus('connected');
-
-          sendControlMessage(conn, {
-            type: 'manifest',
-            kind: snapshotKind,
-            senderOs: localOs,
-            requiresPin: snapshotRequiresPin,
-            encrypted: Boolean(aesKey),
-            zipBundled: snapshotZip,
-            selfDestruct: snapshotSelfDestruct,
-            exifStripped: exifWasStripped,
-            files: metadataList,
-            totalBytes: preparedTotalBytes,
-          });
         });
 
         conn.on('data', (rawPayload) => {
@@ -784,6 +769,34 @@ export const SendPanel: React.FC<SendPanelProps> = ({
             return;
           }
 
+          if (payload.type === 'receiver-ready') {
+            if (payload.receiverOs) {
+              setReceiverOs(payload.receiverOs);
+            }
+            if (payload.resumeFrom) {
+              pendingResumeFrom = payload.resumeFrom;
+            }
+            if (!manifestSent) {
+              manifestSent = true;
+              sendControlMessage(conn, {
+                type: 'manifest',
+                kind: snapshotKind,
+                senderOs: localOs,
+                requiresPin: snapshotRequiresPin,
+                encrypted: Boolean(aesKey),
+                zipBundled: snapshotZip,
+                selfDestruct: snapshotSelfDestruct,
+                exifStripped: exifWasStripped,
+                files: metadataList,
+                totalBytes: preparedTotalBytes,
+              });
+            }
+            if (pinUnlocked) {
+              beginTransfer(pendingResumeFrom);
+            }
+            return;
+          }
+
           if (payload.type === 'pin-verify') {
             if (!snapshotRequiresPin || payload.pin.trim() === snapshotPin) {
               pinUnlocked = true;
@@ -792,6 +805,7 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 ok: true,
                 encryptionKey: keyBase64Url ?? undefined,
               });
+              beginTransfer(pendingResumeFrom);
             } else {
               sendControlMessage(conn, {
                 type: 'pin-result',
@@ -799,11 +813,6 @@ export const SendPanel: React.FC<SendPanelProps> = ({
                 message: 'Code PIN incorrect. Vérifiez les 4 chiffres affichés chez l’émetteur.',
               });
             }
-            return;
-          }
-
-          if (payload.type === 'receiver-ready') {
-            beginTransfer(payload.resumeFrom);
             return;
           }
 
@@ -1844,7 +1853,11 @@ export const SendPanel: React.FC<SendPanelProps> = ({
 
               {(p2pStatus === 'sending' || p2pStatus === 'completed') && (
                 <div className="mt-5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
-                  {isMobile && p2pStatus === 'sending' && (
+                  {shouldShowMobileP2PWarning({
+                    isMobile,
+                    status: p2pStatus,
+                    bytesTransferred: bytesSent,
+                  }) && (
                     <div
                       role="status"
                       data-testid="mobile-p2p-warning-banner"
